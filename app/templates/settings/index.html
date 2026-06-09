@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}Settings — {{ app_name }}{% endblock %}
+{% block page_title %}Settings{% endblock %}
+{% block content %}
+<div x-data="settingsPage()" x-init="load()">
+
+  <div class="bg-white dark:bg-gray-800 rounded-xl shadow p-6 max-w-2xl mb-6">
+    <h2 class="font-semibold text-lg mb-4">App Settings</h2>
+    <div class="space-y-3">
+      <!-- Skeleton while loading -->
+      <template x-if="loading">
+        <template x-for="i in 6" :key="i">
+          <div class="flex items-center gap-4">
+            <div class="skeleton h-4 w-48 rounded"></div>
+            <div class="skeleton h-8 flex-1 rounded"></div>
+          </div>
+        </template>
+      </template>
+      <template x-for="s in settings" :key="s.key">
+        <div class="flex items-center gap-4">
+          <div class="w-56">
+            <div class="text-sm font-medium" x-text="s.key"></div>
+            <div class="text-xs text-gray-400" x-text="s.description"></div>
+          </div>
+          <input x-model="s.value" type="text" class="flex-1 border rounded px-3 py-1.5 text-sm dark:bg-gray-700 dark:border-gray-600" />
+          <button @click="saveSetting(s)" class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded text-sm">Save</button>
+        </div>
+      </template>
+    </div>
+  </div>
+
+  <!-- Scheduler controls -->
+  <div class="bg-white dark:bg-gray-800 rounded-xl shadow p-6 max-w-2xl mb-6">
+    <h2 class="font-semibold text-lg mb-4">Scheduler</h2>
+    <div class="flex gap-3">
+      <button @click="pauseScheduler()" class="bg-yellow-500 hover:bg-yellow-600 text-white px-4 py-2 rounded text-sm">⏸ Pause</button>
+      <button @click="resumeScheduler()" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded text-sm">▶ Resume</button>
+      <button @click="triggerNow()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded text-sm">⚡ Trigger Now</button>
+    </div>
+  </div>
+
+  <!-- Test connections -->
+  <div class="bg-white dark:bg-gray-800 rounded-xl shadow p-6 max-w-2xl mb-6">
+    <h2 class="font-semibold text-lg mb-4">Test Connections</h2>
+    <div class="flex gap-3">
+      <button @click="testSmtp()" class="bg-gray-600 hover:bg-gray-700 text-white px-4 py-2 rounded text-sm">📧 Test SMTP</button>
+      <div class="flex gap-2 items-center">
+        <input x-model="testChatId" type="text" placeholder="Telegram Chat ID" class="border rounded px-3 py-2 text-sm dark:bg-gray-700 dark:border-gray-600 w-44" />
+        <button @click="testTelegram()" class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded text-sm">✈ Test Telegram</button>
+      </div>
+    </div>
+  </div>
+
+  <div x-show="toast" class="fixed bottom-4 right-4 bg-gray-800 text-white px-4 py-2 rounded shadow text-sm" x-text="toast"></div>
+</div>
+
+<script>
+function settingsPage() {
+  return {
+    settings: [], toast: '', testChatId: '', loading: true,
+    async load() {
+      this.loading = true;
+      const r = await apiFetch('/api/v1/settings');
+      if (r) this.settings = r.data;
+      this.loading = false;
+    },
+    async saveSetting(s) {
+      await apiFetch(`/api/v1/settings/${s.key}`, { method: 'PUT', body: JSON.stringify({ value: s.value }) });
+      this.showToast(`Saved: ${s.key}`);
+    },
+    async pauseScheduler() { await apiFetch('/api/v1/scheduler/pause', { method: 'POST' }); this.showToast('Scheduler paused'); },
+    async resumeScheduler() { await apiFetch('/api/v1/scheduler/resume', { method: 'POST' }); this.showToast('Scheduler resumed'); },
+    async triggerNow() { await apiFetch('/api/v1/scheduler/trigger', { method: 'POST' }); this.showToast('Ping cycle triggered'); },
+    async testSmtp() {
+      const r = await fetch('/api/v1/settings/test-smtp', { method: 'POST', headers: { Authorization: `Bearer ${getToken()}` } });
+      const d = await r.json();
+      this.showToast(d.success ? 'SMTP OK' : 'SMTP failed: ' + d.message);
+    },
+    async testTelegram() {
+      const r = await fetch(`/api/v1/settings/test-telegram?chat_id=${this.testChatId}`, { method: 'POST', headers: { Authorization: `Bearer ${getToken()}` } });
+      const d = await r.json();
+      this.showToast(d.success ? 'Telegram OK' : 'Telegram failed: ' + d.message);
+    },
+    showToast(msg) { this.toast = msg; setTimeout(() => this.toast = '', 3000); },
+  };
+}
+</script>
+{% endblock %}

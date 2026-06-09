@@ -1,0 +1,376 @@
+PyPing — Claude Code Prompt
+Build a production-ready Python network monitoring application called **PyPing** with the following complete specification. Use best practices throughout: clean architecture, separation of concerns, async where appropriate, proper error handling, logging, and security.
+
+---
+
+## TECH STACK
+
+- **Backend**: FastAPI (async), SQLAlchemy 2.x (async ORM), Alembic (migrations)
+- **Database**: SQLite for dev, PostgreSQL-ready for production (via env flag)
+- **Auth**: FastAPI-Users (local user/password + Google OAuth2/SSO), JWT tokens
+- **Ping**: `icmplib` or `pythonping` (async-compatible), `asyncio` scheduler
+- **Port Scanner**: `asyncio` + raw TCP/UDP sockets (no nmap dependency)
+- **Telegram Bot**: `python-telegram-bot` v20+ (async)
+- **Email Alerts**: `aiosmtplib` with Jinja2 HTML templates
+- **Import/Export**: `openpyxl`, `pandas`, `PyYAML`, `python-docx`
+- **Frontend**: Jinja2 templates + Tailwind CSS (CDN) + Alpine.js for interactivity
+- **Task Scheduler**: `APScheduler` (AsyncIOScheduler) for recurring pings
+- **Config**: `pydantic-settings` with `.env` file support
+- **Logging**: Python `logging` with rotating file handler + structured JSON logs
+- **Testing**: `pytest` + `pytest-asyncio` + `httpx` for async API tests
+- **Containerization**: `Dockerfile` + `docker-compose.yml`
+
+---
+
+## PROJECT STRUCTURE
+pyping/
+├── app/
+│   ├── main.py                  # FastAPI app entry point
+│   ├── config.py                # pydantic-settings config
+│   ├── database.py              # async SQLAlchemy engine + session
+│   ├── models/
+│   │   ├── device.py            # Device ORM model
+│   │   ├── ping_log.py          # PingLog ORM model
+│   │   ├── user.py              # User ORM model (FastAPI-Users base)
+│   │   ├── alert_rule.py        # AlertRule ORM model
+│   │   └── setting.py           # AppSetting ORM model (key-value store)
+│   ├── schemas/
+│   │   ├── device.py            # Pydantic schemas: DeviceCreate, DeviceRead, DeviceUpdate
+│   │   ├── ping_log.py
+│   │   ├── alert_rule.py
+│   │   └── setting.py
+│   ├── routers/
+│   │   ├── devices.py           # CRUD + manual ping trigger + port scan trigger
+│   │   ├── ping_logs.py         # Read logs, filter by device/date/status
+│   │   ├── alerts.py            # Alert rules CRUD
+│   │   ├── settings.py          # App settings CRUD
+│   │   ├── import_export.py     # Upload/download endpoints
+│   │   └── dashboard.py         # Stats summary endpoint
+│   ├── auth/
+│   │   ├── users.py             # FastAPI-Users setup
+│   │   ├── google_sso.py        # Google OAuth2 integration
+│   │   └── dependencies.py      # current_user dependency
+│   ├── services/
+│   │   ├── ping_service.py      # Core async ping logic
+│   │   ├── port_scanner.py      # Async TCP/UDP port scanner
+│   │   ├── alert_service.py     # Evaluate rules, dispatch alerts
+│   │   ├── email_service.py     # aiosmtplib email sender
+│   │   ├── telegram_service.py  # Send Telegram messages
+│   │   ├── import_service.py    # Parse CSV/Excel/JSON/YAML/DOCX
+│   │   └── export_service.py    # Generate CSV/Excel/JSON/YAML files
+│   ├── scheduler/
+│   │   └── tasks.py             # APScheduler job definitions
+│   ├── telegram/
+│   │   ├── bot.py               # Bot setup + dispatcher
+│   │   └── handlers/
+│   │       ├── ping.py          # /ping <ip> command handler
+│   │       ├── devices.py       # /devices, /status commands
+│   │       ├── scan.py          # /scan <ip> <ports> command
+│   │       └── alerts.py        # /alerts, /mute commands
+│   ├── templates/
+│   │   ├── base.html
+│   │   ├── dashboard.html
+│   │   ├── devices/
+│   │   │   ├── list.html
+│   │   │   ├── detail.html
+│   │   │   └── form.html
+│   │   ├── logs/list.html
+│   │   ├── alerts/list.html
+│   │   ├── settings/index.html
+│   │   ├── auth/
+│   │   │   ├── login.html
+│   │   │   └── register.html
+│   │   └── emails/
+│   │       ├── alert_down.html
+│   │       └── alert_up.html
+│   └── utils/
+│       ├── network.py           # Subnet CIDR expansion, IP validation
+│       ├── pagination.py        # Generic pagination helper
+│       └── response.py          # Standardized API response wrapper
+├── alembic/                     # DB migrations
+├── tests/
+│   ├── test_ping_service.py
+│   ├── test_port_scanner.py
+│   ├── test_import_service.py
+│   └── test_api_devices.py
+├── .env.example
+├── Dockerfile
+├── docker-compose.yml
+├── requirements.txt
+└── README.md
+
+---
+
+## DATA MODELS
+
+### Device
+id: int (PK)
+no: int (auto-increment display number)
+name: str (unique, required)
+ip: str (required, validated IPv4/IPv6)
+model: str | None
+device_type: enum [router, switch, server, workstation, printer, camera, access_point, firewall, iot, other]
+location: str | None
+status: enum [online, offline, unknown]
+last_seen: datetime | None
+last_response_ms: float | None
+notes: str | None
+is_exception: bool (default False — exception IPs are always checked regardless of global pause)
+is_active: bool (default True — inactive devices are skipped in scheduler)
+created_at: datetime
+updated_at: datetime
+
+### PingLog
+id: int (PK)
+device_id: int (FK → Device)
+timestamp: datetime
+status: enum [online, offline, timeout]
+response_ms: float | None
+error_msg: str | None
+
+### AlertRule
+id: int (PK)
+device_id: int | None (None = applies to all devices)
+trigger: enum [device_down, device_up, response_slow]
+threshold_ms: int | None (for response_slow trigger)
+consecutive_failures: int (default 1 — how many failures before alert fires)
+channel: enum [email, telegram, both]
+email_recipients: str (comma-separated)
+telegram_chat_ids: str (comma-separated)
+is_active: bool
+cooldown_minutes: int (default 60 — min time between repeated alerts for same device)
+last_alerted_at: datetime | None
+
+### AppSetting (key-value)
+key: str (PK) — e.g. "ping_interval_seconds", "ping_timeout_ms", "ping_retries", "scheduler_enabled"
+value: str
+description: str
+
+Default settings to seed on first run:
+- `ping_interval_seconds` = 60
+- `ping_timeout_ms` = 1000
+- `ping_retries` = 3
+- `scheduler_enabled` = true
+- `max_concurrent_pings` = 50
+
+---
+
+## FEATURES — DETAILED REQUIREMENTS
+
+### 1. Ping Engine (app/services/ping_service.py)
+- Use `asyncio.gather` with semaphore (limit = `max_concurrent_pings` setting) to ping all active devices concurrently
+- Each ping: send `ping_retries` ICMP packets with `ping_timeout_ms` timeout; record min/avg/max response
+- Record every result in `PingLog`
+- Update `Device.status`, `Device.last_seen`, `Device.last_response_ms`
+- After each ping cycle, call `alert_service.evaluate()` to check rules
+- Exception IPs (`Device.is_exception = True`) are always included even when scheduler is disabled
+- Expose a `ping_one(device_id)` coroutine for manual/on-demand pings from API and Telegram
+
+### 2. Port Scanner (app/services/port_scanner.py)
+- Async TCP connect scan using `asyncio.open_connection` with configurable timeout
+- Support single port, range (`80-443`), comma list (`22,80,443`), and named presets (`web`, `db`, `remote`, `common`)
+- Named presets:
+  - `web`: 80, 443, 8080, 8443
+  - `db`: 3306, 5432, 1433, 27017, 6379
+  - `remote`: 22, 23, 3389, 5900
+  - `common`: top 100 common ports
+- Return per-port: port number, state (open/closed/filtered), service name (from well-known map), response_ms
+- Limit max ports per scan to 1000 (configurable in settings)
+- Store scan results in a `PortScanResult` model (add to schema)
+
+### 3. Scheduler (app/scheduler/tasks.py)
+- Use APScheduler `AsyncIOScheduler`
+- Job: `ping_all_devices` — interval driven by `ping_interval_seconds` setting
+- On startup: load interval from DB settings, start scheduler if `scheduler_enabled = true`
+- API endpoints to pause/resume/trigger-now the scheduler (admin only)
+- Dynamically update interval when setting changes (reschedule job without restart)
+
+### 4. Authentication (app/auth/)
+- FastAPI-Users with `BearerTransport` + `JWTStrategy`
+- Local auth: username/email + bcrypt password
+- Google SSO via OAuth2 (configure `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`)
+- Role field on User: `admin` or `viewer` (viewers can read but not write/delete)
+- Protect all write/delete endpoints with `current_active_user` + role check
+- Login page shows both "Login with password" form and "Login with Google" button
+
+### 5. Alert Engine (app/services/alert_service.py)
+- After each ping cycle evaluate all active `AlertRule` records
+- For `device_down`: fire if device missed `consecutive_failures` pings in a row
+- For `device_up`: fire when device recovers from offline
+- For `response_slow`: fire if `last_response_ms > threshold_ms`
+- Respect `cooldown_minutes` — skip alert if `last_alerted_at` is within cooldown window
+- Update `last_alerted_at` after firing
+- Dispatch via `email_service` or `telegram_service` based on `channel`
+
+### 6. Email Service (app/services/email_service.py)
+- SMTP via `aiosmtplib`; config: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_TLS`
+- Jinja2 HTML email templates for each alert type
+- Include in email: device name, IP, location, status change, timestamp, response time
+
+### 7. Telegram Bot (app/telegram/)
+- Commands:
+  - `/start` — welcome + help
+  - `/ping <ip_or_name>` — ping a specific device immediately, reply with result
+  - `/status` — list all devices with current status (online/offline count)
+  - `/devices [filter: online|offline|all]` — paginated device list
+  - `/scan <ip_or_name> [ports]` — run port scan, reply with results
+  - `/alerts` — list active alert rules
+  - `/mute <device_name> <minutes>` — mute alerts for a device temporarily
+  - `/pause` — pause scheduler (admin only)
+  - `/resume` — resume scheduler (admin only)
+  - `/help` — command list
+- Restrict bot commands to whitelisted Telegram user IDs (configured via env `TELEGRAM_ALLOWED_USER_IDS`)
+- Inline keyboard buttons for common actions (ping again, view details link)
+
+### 8. Import / Export
+
+**Import** (POST `/api/import`):
+- Accept: CSV, XLSX, JSON, YAML, DOCX (table in first table of document)
+- Expected columns (flexible mapping, case-insensitive): `name`, `ip`, `model`, `device_type`, `location`, `notes`, `is_exception`
+- Validate each row: unique name, valid IP
+- Return summary: `{imported: N, skipped: N, errors: [{row, reason}]}`
+- Support `upsert` mode (update existing by IP or name)
+
+**Export** (GET `/api/export?format=csv|xlsx|json|yaml`):
+- Export all devices with latest ping status
+- Include: No, Name, IP, Model, Type, Location, Status, Last Seen, Response MS, Notes
+
+### 9. Web Portal Pages
+
+- **Dashboard** `/`: total devices, online count, offline count, avg response time, chart of ping history (last 24h), recent alerts
+- **Devices** `/devices`: filterable table (by status, type, location), search by name/IP, paginated, bulk actions (ping selected, delete selected, export selected)
+- **Device Detail** `/devices/{id}`: device info card, ping history chart (sparkline), port scan trigger + results, edit form, manual ping button
+- **Add/Edit Device** `/devices/new` and `/devices/{id}/edit`
+- **Ping Logs** `/logs`: filterable by device, date range, status; auto-refresh every 30s
+- **Alerts** `/alerts`: manage alert rules, view recent alert history
+- **Settings** `/settings`: edit all AppSetting key-values, SMTP test button, Telegram test button, pause/resume scheduler toggle
+- **Import/Export** `/import-export`: file upload UI + format download buttons
+
+All pages use a shared sidebar nav, show logged-in user info, and support both light/dark mode (CSS class toggle, preference saved in localStorage).
+
+### 10. API (REST)
+
+All endpoints under `/api/v1/`:
+GET    /devices               # list with pagination, filters
+POST   /devices               # create
+GET    /devices/{id}          # get one
+PUT    /devices/{id}          # update
+DELETE /devices/{id}          # delete (admin)
+POST   /devices/{id}/ping     # manual ping now
+POST   /devices/{id}/scan     # port scan now (body: {ports: "80,443"})
+GET    /devices/{id}/logs     # ping logs for device
+GET    /logs                  # all logs with filters
+GET    /alerts                # list alert rules
+POST   /alerts                # create alert rule
+PUT    /alerts/{id}
+DELETE /alerts/{id}
+GET    /settings              # list all settings
+PUT    /settings/{key}        # update a setting
+POST   /scheduler/pause
+POST   /scheduler/resume
+POST   /scheduler/trigger     # run ping cycle now
+POST   /import                # file upload
+GET    /export                # download export
+GET    /dashboard/stats       # summary stats JSON
+
+Return standard envelope: `{"success": true, "data": ..., "message": "...", "pagination": {...}}`
+
+---
+
+## SECURITY & BEST PRACTICES
+
+- Never store plain-text passwords (bcrypt via FastAPI-Users)
+- JWT tokens with configurable expiry (`ACCESS_TOKEN_EXPIRE_MINUTES`)
+- CORS configured for specific origins only
+- Rate limiting on auth endpoints using `slowapi`
+- All device IPs validated with Python `ipaddress` module before save
+- SQL injection protected via ORM parameterized queries
+- Sensitive config (SMTP password, Telegram token, Google secrets) via env vars only, never in code
+- HTTPS enforced in production via reverse proxy note in README
+- Telegram bot verifies `TELEGRAM_ALLOWED_USER_IDS` before any command
+- Admin role required for: delete device, pause scheduler, manage users
+
+---
+
+## CONFIGURATION (.env.example)
+Database
+DATABASE_URL=sqlite+aiosqlite:///./pyping.db
+Auth
+SECRET_KEY=change-this-to-a-long-random-string
+ACCESS_TOKEN_EXPIRE_MINUTES=480
+Google SSO
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+Telegram
+TELEGRAM_BOT_TOKEN=
+TELEGRAM_ALLOWED_USER_IDS=123456789,987654321
+Email / SMTP
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USER=
+SMTP_PASSWORD=
+SMTP_TLS=true
+SMTP_FROM=pyping@yourdomain.com
+App
+APP_NAME=PyPing
+APP_BASE_URL=http://localhost:8000
+DEBUG=false
+LOG_LEVEL=INFO
+
+---
+
+## DOCKER
+
+- `Dockerfile`: Python 3.12-slim, non-root user, health check on `/health`
+- `docker-compose.yml`: services for `app` + `postgres` (optional), volume for SQLite, env_file support
+- Startup command: `alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000`
+
+---
+
+## LOGGING
+
+- Rotating file handler: `logs/pyping.log`, max 10MB, 5 backups
+- Structured format: `timestamp | level | module | message`
+- Log every ping result at DEBUG, every alert fired at INFO, every error at ERROR
+- Request logging middleware for all API calls
+
+---
+
+## README
+
+Include:
+- Quick start (clone → copy .env → docker compose up)
+- Manual setup (venv, pip install, alembic, uvicorn)
+- How to configure Google SSO
+- How to set up Telegram bot (BotFather steps)
+- How to add devices via import file (with example CSV)
+- Environment variable reference table
+- API quick reference
+- Screenshots section (placeholder)
+- License: MIT
+
+---
+
+## DELIVERABLES CHECKLIST
+
+Generate all files completely. Do not use placeholder comments like `# TODO`. Every function must be implemented. Specifically ensure:
+
+1. [ ] All ORM models with relationships
+2. [ ] All Pydantic schemas with validators
+3. [ ] All routers with full CRUD
+4. [ ] `ping_service.py` — working async ICMP ping with semaphore
+5. [ ] `port_scanner.py` — working async TCP scanner with presets
+6. [ ] `alert_service.py` — rule evaluation + cooldown logic
+7. [ ] `email_service.py` — HTML email via aiosmtplib
+8. [ ] `telegram_service.py` + all bot handlers
+9. [ ] `import_service.py` — all 5 formats
+10. [ ] `export_service.py` — all 4 formats
+11. [ ] All HTML templates (base + all pages)
+12. [ ] `scheduler/tasks.py` with dynamic reschedule
+13. [ ] Auth with Google SSO working
+14. [ ] `.env.example`, `Dockerfile`, `docker-compose.yml`
+15. [ ] `requirements.txt` with pinned versions
+16. [ ] `README.md` complete
+17. [ ] At least 10 pytest tests
+
+Start with the project structure, then implement file by file in dependency order (config → database → models → schemas → services → routers → templates → bot → scheduler → docker → tests → README).

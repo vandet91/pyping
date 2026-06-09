@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% block title %}Import / Export — {{ app_name }}{% endblock %}
+{% block page_title %}Import / Export{% endblock %}
+{% block content %}
+<div x-data="importExport()" class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+  <!-- Import -->
+  <div class="bg-white dark:bg-gray-800 rounded-xl shadow p-6">
+    <h2 class="font-semibold text-lg mb-4">Import Devices</h2>
+    <p class="text-sm text-gray-500 mb-4">Supported formats: CSV, XLSX, JSON, YAML, DOCX</p>
+    <form @submit.prevent="importFile()" class="space-y-4">
+      <div>
+        <label class="block text-sm font-medium mb-1">File</label>
+        <input type="file" @change="file = $event.target.files[0]" accept=".csv,.xlsx,.json,.yaml,.yml,.docx"
+               class="w-full text-sm text-gray-500 file:mr-3 file:py-2 file:px-4 file:rounded file:border-0 file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100" />
+      </div>
+      <label class="flex items-center gap-2 text-sm cursor-pointer">
+        <input type="checkbox" x-model="upsert" class="rounded" /> Upsert (update existing by name/IP)
+      </label>
+      <button type="submit" :disabled="!file" class="bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white px-4 py-2 rounded text-sm font-medium">
+        Upload & Import
+      </button>
+    </form>
+    <template x-if="importResult">
+      <div class="mt-4 p-4 bg-gray-50 dark:bg-gray-700 rounded text-sm space-y-1">
+        <div class="text-green-600 font-medium" x-text="`✓ Imported: ${importResult.imported}`"></div>
+        <div class="text-yellow-600" x-text="`⚠ Skipped: ${importResult.skipped}`"></div>
+        <template x-if="importResult.errors?.length">
+          <div>
+            <div class="font-medium text-red-500 mt-2">Errors:</div>
+            <template x-for="e in importResult.errors" :key="e.row">
+              <div class="text-red-400 text-xs" x-text="`Row ${e.row}: ${e.reason}`"></div>
+            </template>
+          </div>
+        </template>
+      </div>
+    </template>
+  </div>
+
+  <!-- Export -->
+  <div class="bg-white dark:bg-gray-800 rounded-xl shadow p-6">
+    <h2 class="font-semibold text-lg mb-4">Export Devices</h2>
+    <p class="text-sm text-gray-500 mb-4">Download all devices with current status.</p>
+    <div class="grid grid-cols-2 gap-3">
+      <button @click="exportFile('csv')" :disabled="exporting" class="flex items-center justify-center gap-2 border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg p-4 hover:border-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors text-sm font-medium disabled:opacity-50">
+        📄 CSV
+      </button>
+      <button @click="exportFile('xlsx')" :disabled="exporting" class="flex items-center justify-center gap-2 border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg p-4 hover:border-green-400 hover:bg-green-50 dark:hover:bg-green-900/20 transition-colors text-sm font-medium disabled:opacity-50">
+        📊 Excel
+      </button>
+      <button @click="exportFile('json')" :disabled="exporting" class="flex items-center justify-center gap-2 border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg p-4 hover:border-yellow-400 hover:bg-yellow-50 dark:hover:bg-yellow-900/20 transition-colors text-sm font-medium disabled:opacity-50">
+        📋 JSON
+      </button>
+      <button @click="exportFile('yaml')" :disabled="exporting" class="flex items-center justify-center gap-2 border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg p-4 hover:border-purple-400 hover:bg-purple-50 dark:hover:bg-purple-900/20 transition-colors text-sm font-medium disabled:opacity-50">
+        📝 YAML
+      </button>
+    </div>
+    <div x-show="exporting" class="mt-3 text-sm text-blue-500 animate-pulse">⏳ Preparing download…</div>
+
+    <!-- Example CSV template -->
+    <div class="mt-6">
+      <h3 class="text-sm font-medium mb-2">Example CSV Format</h3>
+      <pre class="text-xs bg-gray-50 dark:bg-gray-700 p-3 rounded overflow-x-auto">name,ip,model,device_type,location,notes
+Router-01,192.168.1.1,Cisco ISR,router,Server Room,Core router
+Switch-01,192.168.1.2,HP ProCurve,switch,Floor 1,Access switch</pre>
+    </div>
+  </div>
+</div>
+
+<script>
+function importExport() {
+  return {
+    file: null, upsert: false, importResult: null, exporting: false,
+
+    async importFile() {
+      if (!this.file) return;
+      const formData = new FormData();
+      formData.append('file', this.file);
+      const token = getToken();
+      const res = await fetch(`/api/v1/import?upsert=${this.upsert}`, {
+        method: 'POST',
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        body: formData,
+      });
+      if (res.status === 401 || res.status === 403) {
+        alert('Permission denied — admin required for import.'); return;
+      }
+      const data = await res.json();
+      this.importResult = data.data;
+    },
+
+    async exportFile(format) {
+      this.exporting = true;
+      const token = getToken();
+      try {
+        const res = await fetch(`/api/v1/export?format=${format}`, {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
+        if (!res.ok) { alert('Export failed: ' + res.status); return; }
+        const blob = await res.blob();
+        const ext = format === 'xlsx' ? 'xlsx' : format;
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `devices.${ext}`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      } finally {
+        this.exporting = false;
+      }
+    }
+  };
+}
+</script>
+{% endblock %}

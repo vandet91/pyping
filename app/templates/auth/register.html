@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Register — {{ app_name }}{% endblock %}
+{% block page_title %}Register{% endblock %}
+{% block content %}
+<!-- Dark mode toggle — top right corner -->
+<div class="fixed top-4 right-4">
+  <button @click="darkMode = !darkMode"
+          class="w-9 h-9 rounded-full bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow flex items-center justify-center text-lg hover:scale-110 transition-transform"
+          :title="darkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'">
+    <span x-text="darkMode ? '☀️' : '🌙'"></span>
+  </button>
+</div>
+
+<div class="flex items-center justify-center min-h-[60vh]">
+  <div class="bg-white dark:bg-gray-800 rounded-xl shadow p-8 w-full max-w-sm" x-data="registerForm()">
+    <h2 class="text-2xl font-bold mb-6 text-center">Create Account</h2>
+    <form @submit.prevent="register()" class="space-y-4">
+      <div>
+        <label class="block text-sm font-medium mb-1">Email</label>
+        <input x-model="email" type="email" required autofocus class="w-full border rounded-lg px-3 py-2 text-sm dark:bg-gray-700 dark:border-gray-600" />
+      </div>
+      <div>
+        <label class="block text-sm font-medium mb-1">Password</label>
+        <input x-model="password" type="password" required minlength="8" class="w-full border rounded-lg px-3 py-2 text-sm dark:bg-gray-700 dark:border-gray-600" />
+      </div>
+      <div>
+        <label class="block text-sm font-medium mb-1">Confirm Password</label>
+        <input x-model="confirm" type="password" required class="w-full border rounded-lg px-3 py-2 text-sm dark:bg-gray-700 dark:border-gray-600" />
+      </div>
+      <div x-show="error" class="text-red-500 text-sm" x-text="error"></div>
+      <div x-show="success" class="text-green-600 text-sm">Account created! <a href="/login" class="underline">Login</a></div>
+      <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white py-2 rounded-lg font-medium">Register</button>
+    </form>
+    <p class="text-center text-sm text-gray-500 mt-4">
+      Have an account? <a href="/login" class="text-blue-600 hover:underline">Login</a>
+    </p>
+  </div>
+</div>
+<script>
+function registerForm() {
+  return {
+    email: '', password: '', confirm: '', error: '', success: false,
+    async register() {
+      this.error = '';
+      if (this.password !== this.confirm) { this.error = 'Passwords do not match'; return; }
+      const res = await fetch('/api/v1/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: this.email, password: this.password }) });
+      const data = await res.json();
+      if (!res.ok) { this.error = data.detail || 'Registration failed'; return; }
+      this.success = true;
+    }
+  };
+}
+</script>
+{% endblock %}

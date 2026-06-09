@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% block title %}Alerts — {{ app_name }}{% endblock %}
+{% block page_title %}Alert Rules{% endblock %}
+{% block content %}
+<div x-data="alertList()" x-init="load()">
+
+  <div class="flex justify-end mb-4">
+    <button @click="openNew()" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg text-sm font-medium">+ Add Rule</button>
+  </div>
+
+  <div class="bg-white dark:bg-gray-800 rounded-xl shadow overflow-x-auto mb-6">
+    <table class="w-full text-sm">
+      <thead class="bg-gray-50 dark:bg-gray-700 text-left">
+        <tr>
+          <th class="px-4 py-3 font-semibold">#</th>
+          <th class="px-4 py-3 font-semibold">Target</th>
+          <th class="px-4 py-3 font-semibold">Trigger</th>
+          <th class="px-4 py-3 font-semibold">Channel</th>
+          <th class="px-4 py-3 font-semibold">Cooldown</th>
+          <th class="px-4 py-3 font-semibold">Active</th>
+          <th class="px-4 py-3 font-semibold">Actions</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-gray-100 dark:divide-gray-700">
+        <template x-if="loading">
+          <template x-for="i in 3" :key="i">
+            <tr><td colspan="7" class="px-4 py-3"><div class="skeleton h-5 w-full rounded"></div></td></tr>
+          </template>
+        </template>
+        <template x-if="!loading && rules.length === 0">
+          <tr><td colspan="7" class="px-4 py-8 text-center text-gray-400">No alert rules configured</td></tr>
+        </template>
+        <template x-for="r in rules" :key="r.id">
+          <tr class="hover:bg-gray-50 dark:hover:bg-gray-700">
+            <td class="px-4 py-3 text-gray-500" x-text="r.id"></td>
+            <td class="px-4 py-3" x-text="r.device_id ? 'Device #'+r.device_id : 'All devices'"></td>
+            <td class="px-4 py-3 font-medium" x-text="r.trigger"></td>
+            <td class="px-4 py-3" x-text="r.channel"></td>
+            <td class="px-4 py-3 text-gray-500" x-text="r.cooldown_minutes + 'm'"></td>
+            <td class="px-4 py-3">
+              <span :class="r.is_active ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-400'"
+                    class="px-2 py-0.5 rounded-full text-xs" x-text="r.is_active ? 'Yes' : 'No'"></span>
+            </td>
+            <td class="px-4 py-3 flex gap-2">
+              <button @click="openEdit(r)" class="text-yellow-600 hover:underline text-xs">Edit</button>
+              <button @click="deleteRule(r)" class="text-red-500 hover:underline text-xs">Delete</button>
+            </td>
+          </tr>
+        </template>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Modal -->
+  <div x-show="modal" x-cloak class="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-xl p-6 w-full max-w-lg mx-4" @click.stop>
+      <h3 class="font-semibold text-lg mb-4" x-text="form.id ? 'Edit Alert Rule' : 'New Alert Rule'"></h3>
+      <form @submit.prevent="save()" class="space-y-3">
+        <div>
+          <label class="block text-sm font-medium mb-1">Device ID (blank = all)</label>
+          <input x-model="form.device_id" type="number" class="w-full border rounded px-3 py-2 text-sm dark:bg-gray-700 dark:border-gray-600" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-sm font-medium mb-1">Trigger</label>
+            <select x-model="form.trigger" class="w-full border rounded px-3 py-2 text-sm dark:bg-gray-700 dark:border-gray-600">
+              <option value="device_down">device_down</option>
+              <option value="device_up">device_up</option>
+              <option value="response_slow">response_slow</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-sm font-medium mb-1">Channel</label>
+            <select x-model="form.channel" class="w-full border rounded px-3 py-2 text-sm dark:bg-gray-700 dark:border-gray-600">
+              <option value="email">email</option>
+              <option value="telegram">telegram</option>
+              <option value="both">both</option>
+            </select>
+          </div>
+        </div>
+        <div x-show="form.trigger === 'response_slow'">
+          <label class="block text-sm font-medium mb-1">Threshold (ms)</label>
+          <input x-model="form.threshold_ms" type="number" class="w-full border rounded px-3 py-2 text-sm dark:bg-gray-700 dark:border-gray-600" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-sm font-medium mb-1">Consecutive Failures</label>
+            <input x-model="form.consecutive_failures" type="number" min="1" class="w-full border rounded px-3 py-2 text-sm dark:bg-gray-700 dark:border-gray-600" />
+          </div>
+          <div>
+            <label class="block text-sm font-medium mb-1">Cooldown (min)</label>
+            <input x-model="form.cooldown_minutes" type="number" min="1" class="w-full border rounded px-3 py-2 text-sm dark:bg-gray-700 dark:border-gray-600" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-sm font-medium mb-1">Email Recipients (comma-separated)</label>
+          <input x-model="form.email_recipients" type="text" class="w-full border rounded px-3 py-2 text-sm dark:bg-gray-700 dark:border-gray-600" />
+        </div>
+        <div>
+          <label class="block text-sm font-medium mb-1">Telegram Chat IDs (comma-separated)</label>
+          <input x-model="form.telegram_chat_ids" type="text" class="w-full border rounded px-3 py-2 text-sm dark:bg-gray-700 dark:border-gray-600" />
+        </div>
+        <label class="flex items-center gap-2 text-sm cursor-pointer">
+          <input type="checkbox" x-model="form.is_active" class="rounded" /> Active
+        </label>
+        <div class="flex gap-3 pt-2">
+          <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded text-sm font-medium">Save</button>
+          <button type="button" @click="modal = false" class="px-4 py-2 rounded text-sm border dark:border-gray-600">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+function alertList() {
+  return {
+    rules: [], modal: false, loading: true,
+    form: { id: null, device_id: null, trigger: 'device_down', threshold_ms: null, consecutive_failures: 1, channel: 'email', email_recipients: '', telegram_chat_ids: '', is_active: true, cooldown_minutes: 60 },
+    async load() {
+      this.loading = true;
+      const r = await apiFetch('/api/v1/alerts');
+      if (r) this.rules = r.data;
+      this.loading = false;
+    },
+    openNew() { this.form = { id: null, device_id: null, trigger: 'device_down', threshold_ms: null, consecutive_failures: 1, channel: 'email', email_recipients: '', telegram_chat_ids: '', is_active: true, cooldown_minutes: 60 }; this.modal = true; },
+    openEdit(r) { this.form = { ...r }; this.modal = true; },
+    async save() {
+      const url = this.form.id ? `/api/v1/alerts/${this.form.id}` : '/api/v1/alerts';
+      const method = this.form.id ? 'PUT' : 'POST';
+      await apiFetch(url, { method, body: JSON.stringify(this.form) });
+      this.modal = false; await this.load();
+    },
+    async deleteRule(r) {
+      if (!confirm(`Delete rule #${r.id}?`)) return;
+      await apiFetch(`/api/v1/alerts/${r.id}`, { method: 'DELETE' });
+      await this.load();
+    }
+  };
+}
+</script>
+{% endblock %}

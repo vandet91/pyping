@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="UTF-8"><style>body{font-family:Arial,sans-serif;background:#f4f4f4;padding:20px}
+.card{background:#fff;border-radius:8px;padding:24px;max-width:520px;margin:auto;border-top:4px solid #22c55e}
+h2{color:#22c55e;margin-top:0}table{width:100%;border-collapse:collapse}td{padding:8px 4px;border-bottom:1px solid #eee;font-size:14px}
+.label{color:#888;width:130px}.footer{text-align:center;color:#aaa;font-size:12px;margin-top:24px}</style>
+</head>
+<body>
+<div class="card">
+  <h2>🟢 Device Up — Recovered</h2>
+  <p>A monitored device is back <strong>online</strong>.</p>
+  <table>
+    <tr><td class="label">Device</td><td><strong>{{ device_name }}</strong></td></tr>
+    <tr><td class="label">IP Address</td><td>{{ ip }}</td></tr>
+    <tr><td class="label">Location</td><td>{{ location or '—' }}</td></tr>
+    <tr><td class="label">Response</td><td>{{ response_ms|round(1) if response_ms else '—' }} ms</td></tr>
+    <tr><td class="label">Time</td><td>{{ timestamp }}</td></tr>
+  </table>
+  <div class="footer">Sent by PyPing Network Monitor</div>
+</div>
+</body>
+</html>

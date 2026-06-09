@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}{% if device_id %}Edit Device{% else %}Add Device{% endif %} — {{ app_name }}{% endblock %}
+{% block page_title %}{% if device_id %}Edit Device{% else %}Add Device{% endif %}{% endblock %}
+{% block content %}
+<div x-data="deviceForm({{ device_id | default('null') }})" x-init="init()">
+  <a href="/devices" class="text-blue-600 hover:underline text-sm mb-4 inline-block">← Back to Devices</a>
+
+  <div class="bg-white dark:bg-gray-800 rounded-xl shadow p-6 max-w-xl">
+    <form @submit.prevent="save()" class="space-y-4">
+      <div>
+        <label class="block text-sm font-medium mb-1">Name *</label>
+        <input x-model="form.name" required type="text" class="w-full border rounded-lg px-3 py-2 text-sm dark:bg-gray-700 dark:border-gray-600" />
+      </div>
+      <div>
+        <label class="block text-sm font-medium mb-1">IP Address *</label>
+        <input x-model="form.ip" required type="text" placeholder="192.168.1.1" class="w-full border rounded-lg px-3 py-2 text-sm dark:bg-gray-700 dark:border-gray-600 font-mono" />
+      </div>
+      <div class="grid grid-cols-2 gap-4">
+        <div>
+          <label class="block text-sm font-medium mb-1">Model</label>
+          <input x-model="form.model" type="text" class="w-full border rounded-lg px-3 py-2 text-sm dark:bg-gray-700 dark:border-gray-600" />
+        </div>
+        <div>
+          <label class="block text-sm font-medium mb-1">Device Type</label>
+          <select x-model="form.device_type" class="w-full border rounded-lg px-3 py-2 text-sm dark:bg-gray-700 dark:border-gray-600">
+            <optgroup label="Network">
+              <option>router</option><option>switch</option><option>access_point</option>
+              <option>firewall</option><option>load_balancer</option><option>modem</option>
+              <option>vpn_gateway</option><option>wireless_controller</option>
+            </optgroup>
+            <optgroup label="Servers">
+              <option>server</option><option>web_server</option><option>database_server</option>
+              <option>mail_server</option><option>dns_server</option><option>file_server</option>
+              <option>hypervisor</option>
+            </optgroup>
+            <optgroup label="Storage">
+              <option>nas</option><option>san</option>
+            </optgroup>
+            <optgroup label="End Devices">
+              <option>workstation</option><option>laptop</option><option>tablet</option>
+              <option>phone</option><option>voip_phone</option>
+            </optgroup>
+            <optgroup label="Peripherals">
+              <option>printer</option><option>scanner</option>
+            </optgroup>
+            <optgroup label="Security &amp; Surveillance">
+              <option>camera</option><option>nvr</option><option>dvr</option>
+            </optgroup>
+            <optgroup label="Power">
+              <option>ups</option><option>pdu</option>
+            </optgroup>
+            <optgroup label="Smart / IoT">
+              <option>iot</option><option>smart_tv</option><option>raspberry_pi</option><option>plc</option>
+            </optgroup>
+            <optgroup label="Other">
+              <option>pos</option><option>other</option>
+            </optgroup>
+          </select>
+        </div>
+      </div>
+      <div>
+        <label class="block text-sm font-medium mb-1">Location</label>
+        <input x-model="form.location" type="text" class="w-full border rounded-lg px-3 py-2 text-sm dark:bg-gray-700 dark:border-gray-600" />
+      </div>
+      <div>
+        <label class="block text-sm font-medium mb-1">Notes</label>
+        <textarea x-model="form.notes" rows="3" class="w-full border rounded-lg px-3 py-2 text-sm dark:bg-gray-700 dark:border-gray-600"></textarea>
+      </div>
+      <div class="flex gap-6">
+        <label class="flex items-center gap-2 text-sm cursor-pointer">
+          <input type="checkbox" x-model="form.is_exception" class="rounded" />
+          Exception (always ping)
+        </label>
+        <label class="flex items-center gap-2 text-sm cursor-pointer">
+          <input type="checkbox" x-model="form.is_active" class="rounded" />
+          Active
+        </label>
+      </div>
+      <div x-show="error" class="text-red-500 text-sm" x-text="error"></div>
+      <div class="flex gap-3 pt-2">
+        <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2 rounded-lg text-sm font-medium" x-text="deviceId ? 'Save Changes' : 'Create Device'"></button>
+        <a href="/devices" class="px-5 py-2 rounded-lg text-sm border dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+function deviceForm(deviceId) {
+  return {
+    deviceId,
+    form: { name: '', ip: '', model: '', device_type: 'other', location: '', notes: '', is_exception: false, is_active: true },
+    error: '',
+    async init() {
+      if (!deviceId) return;
+      const r = await apiFetch(`/api/v1/devices/${deviceId}`);
+      if (r?.data) this.form = { ...r.data };
+    },
+    async save() {
+      this.error = '';
+      const url = deviceId ? `/api/v1/devices/${deviceId}` : '/api/v1/devices';
+      const method = deviceId ? 'PUT' : 'POST';
+      const r = await apiFetch(url, { method, body: JSON.stringify(this.form) });
+      if (!r) return;
+      if (!r.success) { this.error = r.message; return; }
+      window.location.href = '/devices/' + r.data.id;
+    }
+  };
+}
+</script>
+{% endblock %}

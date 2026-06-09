@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="en"
+  x-data="{
+    darkMode: localStorage.getItem('darkMode') === 'true',
+    sidebarOpen: localStorage.getItem('sidebarOpen') !== 'false',
+    sidebarReady: false,
+    userEmail: localStorage.getItem('pyping_email') || '',
+    userRole: localStorage.getItem('pyping_role') || '',
+    profileModal: false,
+    profileForm: { full_name: '', email: '', password: '', confirm_password: '' },
+    profileError: '', profileSuccess: '',
+    async loadProfile() {
+      const r = await apiFetch('/api/v1/users/me');
+      if (r) {
+        this.profileForm.full_name = r.full_name || '';
+        this.profileForm.email = r.email || '';
+        this.profileForm.password = '';
+        this.profileForm.confirm_password = '';
+        this.profileError = ''; this.profileSuccess = '';
+      }
+    },
+    async saveProfile() {
+      this.profileError = ''; this.profileSuccess = '';
+      if (this.profileForm.password && this.profileForm.password !== this.profileForm.confirm_password) {
+        this.profileError = 'Passwords do not match'; return;
+      }
+      const payload = { full_name: this.profileForm.full_name };
+      if (this.profileForm.password) payload.password = this.profileForm.password;
+      const res = await fetch('/api/v1/users/me', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getToken()}` },
+        body: JSON.stringify(payload)
+      });
+      const r = await res.json();
+      if (!res.ok) {
+        this.profileError = r.detail || r.message || 'Save failed (' + res.status + ')';
+        return;
+      }
+      const rawRole = (r.role || 'viewer').toString().replace('UserRole.', '');
+      localStorage.setItem('pyping_email', r.email);
+      localStorage.setItem('pyping_role', rawRole);
+      this.userEmail = r.email; this.userRole = rawRole;
+      this.profileSuccess = 'Profile saved!';
+      this.profileForm.password = ''; this.profileForm.confirm_password = '';
+    }
+  }"
+  x-init="
+    $watch('sidebarOpen', v => localStorage.setItem('sidebarOpen', v));
+    $watch('darkMode', v => {
+      document.documentElement.classList.toggle('dark', v);
+      localStorage.setItem('darkMode', v);
+    });
+    $nextTick(() => {
+      sidebarReady = true;
+      document.documentElement.classList.remove('alpine-not-ready');
+      document.body.classList.add('alpine-ready');
+    });
+  ">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}{{ app_name }}{% endblock %}</title>
+  <!-- Apply dark mode + sidebar width + hide body BEFORE render — prevents all flash -->
+  <script>
+    (function() {
+      var open = localStorage.getItem('sidebarOpen') !== 'false';
+      var dark = localStorage.getItem('darkMode') === 'true';
+      var el = document.documentElement;
+      if (dark) el.classList.add('dark');
+      el.setAttribute('data-sidebar', open ? 'open' : 'closed');
+      // Mark as "not ready" — body stays invisible until Alpine mounts
+      el.classList.add('alpine-not-ready');
+    })();
+  </script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>tailwind.config = { darkMode: 'class' }</script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
+  <style>
+    [x-cloak] { display: none !important; }
+
+    /* Hide entire page until Alpine has initialized — prevents all flash/splash */
+    html.alpine-not-ready body {
+      visibility: hidden;
+      pointer-events: none;
+    }
+    /* Fade in once Alpine is ready */
+    body.alpine-ready {
+      animation: fadeIn 0.12s ease;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to   { opacity: 1; }
+    }
+
+    .nav-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 9px 12px; border-radius: 10px;
+      font-size: 0.875rem; font-weight: 500;
+      color: rgba(255,255,255,0.75);
+      transition: all 0.15s ease;
+      cursor: pointer; text-decoration: none;
+      white-space: nowrap; overflow: hidden;
+    }
+    .nav-item:hover {
+      background: rgba(255,255,255,0.12);
+      color: #fff;
+    }
+    .nav-item.active {
+      background: rgba(255,255,255,0.18);
+      color: #fff;
+      box-shadow: inset 3px 0 0 #60a5fa;
+    }
+    .nav-icon {
+      font-size: 1.1rem; width: 22px; text-align: center; flex-shrink: 0;
+    }
+    .nav-label { transition: opacity 0.2s, width 0.2s; }
+    .nav-section-label {
+      font-size: 0.65rem; font-weight: 700; letter-spacing: 0.1em;
+      color: rgba(255,255,255,0.35); text-transform: uppercase;
+      padding: 12px 12px 4px; white-space: nowrap; overflow: hidden;
+    }
+    .sidebar-collapsed .nav-label { opacity: 0; width: 0; overflow: hidden; }
+    .sidebar-collapsed .nav-section-label { opacity: 0; }
+    .sidebar-collapsed { width: 64px !important; }
+    .sidebar-expanded { width: 240px; }
+
+    /* Sidebar width — set immediately from data-sidebar to avoid flash */
+    html[data-sidebar='open'] #sidebar { width: 240px; }
+    html[data-sidebar='closed'] #sidebar { width: 64px; }
+    /* Only animate after Alpine has mounted */
+    #sidebar.ready { transition: width 0.2s ease; }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 99px; }
+
+    /* Skeleton shimmer for loading states */
+    .skeleton {
+      background: linear-gradient(90deg, #e2e8f0 25%, #f1f5f9 50%, #e2e8f0 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.4s infinite;
+      border-radius: 6px;
+    }
+    .dark .skeleton {
+      background: linear-gradient(90deg, #1e293b 25%, #273548 50%, #1e293b 75%);
+      background-size: 200% 100%;
+    }
+    @keyframes shimmer {
+      0%   { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+
+    /* Tooltip for collapsed sidebar */
+    .sidebar-collapsed .nav-item { position: relative; }
+    .sidebar-collapsed .nav-item:hover::after {
+      content: attr(data-label);
+      position: absolute; left: 54px; top: 50%; transform: translateY(-50%);
+      background: #1e293b; color: #f1f5f9;
+      padding: 4px 10px; border-radius: 6px; font-size: 0.8rem;
+      white-space: nowrap; z-index: 9999;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 dark:bg-gray-950 text-gray-900 dark:text-gray-100 min-h-screen flex">
+
+<!-- Top progress bar — appears during any apiFetch call -->
+<div id="page-progress" style="opacity:0;transition:opacity 0.15s ease"
+     class="fixed top-0 left-0 right-0 h-0.5 z-[9999] pointer-events-none">
+  <div class="h-full bg-blue-500 animate-[progress_1.2s_ease-in-out_infinite]"
+       style="background:linear-gradient(90deg,#3b82f6,#60a5fa,#3b82f6);background-size:200% 100%;animation:progressBar 1.2s linear infinite"></div>
+</div>
+<style>
+  @keyframes progressBar {
+    0%   { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+  }
+</style>
+
+<!-- Sidebar -->
+<aside
+  id="sidebar"
+  :class="[sidebarOpen ? 'sidebar-expanded' : 'sidebar-collapsed', sidebarReady ? 'ready' : '']"
+  @click.outside="null"
+  class="bg-gradient-to-b from-slate-900 to-slate-800 text-white flex flex-col shrink-0 min-h-screen z-30 relative overflow-hidden">
+
+  <!-- Logo + toggle in one row -->
+  <div class="flex items-center gap-3 px-3 py-4 border-b border-white/10 min-h-[64px]">
+    <div class="w-9 h-9 bg-blue-500 rounded-xl flex items-center justify-center text-xl shrink-0 shadow">🌐</div>
+    <div class="nav-label flex-1 overflow-hidden">
+      <div class="font-bold text-base leading-tight whitespace-nowrap">{{ app_name }}</div>
+      <div class="text-xs text-slate-400">Network Monitor</div>
+    </div>
+    <!-- Toggle button — only visible when sidebar is open -->
+    <button x-show="sidebarOpen"
+      @click="sidebarOpen = false; document.documentElement.setAttribute('data-sidebar', 'closed')"
+      class="shrink-0 w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center text-white/70 hover:text-white transition-colors"
+      title="Collapse sidebar">
+      ‹‹
+    </button>
+  </div>
+
+  <!-- Expand button — shown at top when collapsed -->
+  <button x-show="!sidebarOpen"
+    @click="sidebarOpen = true; document.documentElement.setAttribute('data-sidebar', 'open')"
+    class="mx-auto mt-3 mb-1 w-9 h-9 rounded-xl bg-white/10 hover:bg-blue-500 flex items-center justify-center text-white/80 hover:text-white transition-colors text-base"
+    title="Expand sidebar">
+    ››
+  </button>
+
+  <!-- Navigation -->
+  <nav class="flex-1 px-2 py-3 overflow-y-auto space-y-0.5">
+
+    <div class="nav-section-label">Main</div>
+
+    <a href="/" data-label="Dashboard"
+       class="nav-item {% if request.url.path == '/' %}active{% endif %}">
+      <span class="nav-icon">📊</span>
+      <span class="nav-label">Dashboard</span>
+    </a>
+
+    <a href="/devices" data-label="Devices"
+       class="nav-item {% if '/devices' in request.url.path %}active{% endif %}">
+      <span class="nav-icon">🖥️</span>
+      <span class="nav-label">Devices</span>
+    </a>
+
+    <a href="/ping" data-label="Ping Center"
+       class="nav-item {% if request.url.path == '/ping' %}active{% endif %}">
+      <span class="nav-icon">📡</span>
+      <span class="nav-label">Ping Center</span>
+    </a>
+
+    <div class="nav-section-label">Monitor</div>
+
+    <a href="/logs" data-label="Ping Logs"
+       class="nav-item {% if '/logs' in request.url.path %}active{% endif %}">
+      <span class="nav-icon">📋</span>
+      <span class="nav-label">Ping Logs</span>
+    </a>
+
+    <a href="/alerts" data-label="Alerts"
+       class="nav-item {% if '/alerts' in request.url.path %}active{% endif %}">
+      <span class="nav-icon">🔔</span>
+      <span class="nav-label">Alerts</span>
+    </a>
+
+    <div class="nav-section-label">Manage</div>
+
+    <a href="/import-export" data-label="Import / Export"
+       class="nav-item {% if '/import-export' in request.url.path %}active{% endif %}">
+      <span class="nav-icon">📁</span>
+      <span class="nav-label">Import / Export</span>
+    </a>
+
+    <a href="/users" data-label="Users"
+       class="nav-item {% if '/users' in request.url.path %}active{% endif %}">
+      <span class="nav-icon">👥</span>
+      <span class="nav-label">Users</span>
+    </a>
+
+    <a href="/settings" data-label="Settings"
+       class="nav-item {% if '/settings' in request.url.path %}active{% endif %}">
+      <span class="nav-icon">⚙️</span>
+      <span class="nav-label">Settings</span>
+    </a>
+
+  </nav>
+
+  <!-- Bottom: user + theme -->
+  <div class="px-2 py-3 border-t border-white/10 space-y-1">
+
+    <!-- Dark mode toggle -->
+    <button @click="darkMode = !darkMode"
+            data-label="Toggle Theme"
+            class="nav-item w-full text-left">
+      <span class="nav-icon" x-text="darkMode ? '☀️' : '🌙'"></span>
+      <span class="nav-label" x-text="darkMode ? 'Light Mode' : 'Dark Mode'"></span>
+    </button>
+
+    <!-- User info — click to edit profile -->
+    <button @click="profileModal = true; loadProfile()"
+            data-label="Edit Profile"
+            class="nav-item w-full text-left" x-show="userEmail">
+      <span class="nav-icon">👤</span>
+      <div class="nav-label overflow-hidden">
+        <div class="text-xs font-semibold truncate max-w-[160px]" x-text="userEmail"></div>
+        <div class="text-xs text-slate-400 capitalize" x-text="userRole"></div>
+      </div>
+    </button>
+
+    <!-- Logout -->
+    <button @click="logout()" data-label="Logout" class="nav-item w-full text-left text-red-400 hover:text-red-300">
+      <span class="nav-icon">🚪</span>
+      <span class="nav-label">Logout</span>
+    </button>
+
+  </div>
+</aside>
+
+<!-- Main content -->
+<div class="flex-1 flex flex-col overflow-hidden min-w-0">
+
+  <!-- Top bar -->
+  <header class="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 px-6 py-3 flex items-center justify-between shrink-0">
+    <h1 class="text-lg font-semibold text-gray-800 dark:text-gray-100">{% block page_title %}{% endblock %}</h1>
+    <div class="flex items-center gap-4 text-sm text-gray-500 dark:text-gray-400">
+      <!-- Live clock -->
+      <div class="hidden sm:flex items-center gap-1.5 bg-gray-100 dark:bg-gray-800 px-3 py-1.5 rounded-full text-xs font-mono">
+        🕐 <span id="clock"></span>
+      </div>
+      <a href="/api/docs" target="_blank"
+         class="hidden sm:flex items-center gap-1 hover:text-blue-500 transition-colors text-xs font-medium">
+        📖 API Docs
+      </a>
+      <!-- Status dot -->
+      <div class="flex items-center gap-1.5 text-xs">
+        <span class="w-2 h-2 rounded-full bg-green-400 animate-pulse"></span>
+        <span class="text-green-600 dark:text-green-400 font-medium">Live</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Page content -->
+  <main class="flex-1 overflow-auto p-6 bg-slate-100 dark:bg-gray-950">
+    {% block content %}{% endblock %}
+  </main>
+</div>
+
+<script>
+  // Date formatter — appends Z so JS treats DB timestamps as UTC → local time
+  function formatDate(ts) {
+    if (!ts) return '—';
+    // If no timezone suffix, treat as UTC
+    const s = ts.toString().includes('Z') || ts.toString().includes('+') ? ts : ts + 'Z';
+    return new Date(s).toLocaleString();
+  }
+  function formatDateShort(ts) {
+    if (!ts) return '—';
+    const s = ts.toString().includes('Z') || ts.toString().includes('+') ? ts : ts + 'Z';
+    return new Date(s).toLocaleTimeString();
+  }
+
+  // Clock
+  function updateClock() {
+    const el = document.getElementById('clock');
+    if (el) el.textContent = new Date().toLocaleTimeString();
+  }
+  updateClock(); setInterval(updateClock, 1000);
+
+  // API helper
+  const TOKEN_KEY = 'pyping_token';
+  function getToken() { return localStorage.getItem(TOKEN_KEY); }
+
+  // Track in-flight requests to drive the top progress bar
+  let _fetchCount = 0;
+  function _setFetching(active) {
+    _fetchCount = Math.max(0, _fetchCount + (active ? 1 : -1));
+    const bar = document.getElementById('page-progress');
+    if (bar) bar.style.opacity = _fetchCount > 0 ? '1' : '0';
+  }
+
+  async function apiFetch(url, opts = {}) {
+    const token = getToken();
+    const headers = {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...opts.headers
+    };
+    _setFetching(true);
+    try {
+      const res = await fetch(url, { ...opts, headers });
+      if (res.status === 401) { window.location.href = '/login'; return null; }
+      const data = await res.json();
+      if (res.status === 403) {
+        _showGlobalToast('⛔ Permission denied: ' + (data.detail || 'Admin required'), 'error');
+        return null;
+      }
+      if (!res.ok && res.status >= 400) {
+        _showGlobalToast('❌ Error ' + res.status + ': ' + (data.detail || data.message || 'Request failed'), 'error');
+        return null;
+      }
+      return data;
+    } finally {
+      _setFetching(false);
+    }
+  }
+
+  function _showGlobalToast(msg, type = 'info') {
+    let el = document.getElementById('global-toast');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'global-toast';
+      el.style.cssText = 'position:fixed;bottom:20px;right:20px;z-index:99999;padding:12px 18px;border-radius:12px;font-size:14px;font-weight:500;box-shadow:0 4px 20px rgba(0,0,0,0.25);transition:opacity 0.3s;pointer-events:none;max-width:360px';
+      document.body.appendChild(el);
+    }
+    el.textContent = msg;
+    el.style.background = type === 'error' ? '#ef4444' : '#1e293b';
+    el.style.color = '#fff';
+    el.style.opacity = '1';
+    clearTimeout(el._t);
+    el._t = setTimeout(() => { el.style.opacity = '0'; }, 3500);
+  }
+
+  // Logout
+  function logout() {
+    localStorage.removeItem('pyping_token');
+    localStorage.removeItem('pyping_email');
+    localStorage.removeItem('pyping_role');
+    window.location.href = '/login';
+  }
+
+  // Load current user info on every page load
+  async function loadCurrentUser() {
+    const token = getToken();
+    if (!token) return;
+    try {
+      const res = await fetch('/api/v1/users/me', { headers: { Authorization: `Bearer ${token}` } });
+      if (res.ok) {
+        const data = await res.json();
+        localStorage.setItem('pyping_email', data.email || '');
+        // Normalize role: strip "UserRole." prefix if present
+        const rawRole = (data.role || 'viewer').toString().replace('UserRole.', '');
+        localStorage.setItem('pyping_role', rawRole);
+        // Update Alpine state live without page reload
+        const alpineRoot = document.querySelector('[x-data]');
+        if (alpineRoot && alpineRoot._x_dataStack) {
+          const scope = alpineRoot._x_dataStack[0];
+          if (scope) { scope.userEmail = data.email; scope.userRole = rawRole; }
+        }
+      }
+    } catch(e) {}
+  }
+  loadCurrentUser();
+</script>
+<!-- Profile Edit Modal -->
+<div x-show="profileModal" x-cloak
+     class="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50"
+     @keydown.escape.window="profileModal = false">
+  <div class="bg-white dark:bg-gray-900 rounded-2xl shadow-2xl w-full max-w-md mx-4" @click.stop>
+
+    <!-- Header -->
+    <div class="flex items-center justify-between px-6 py-4 border-b dark:border-gray-800">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-full bg-blue-500 flex items-center justify-center text-white font-bold text-lg"
+             x-text="userEmail ? userEmail[0].toUpperCase() : '?'"></div>
+        <div>
+          <div class="font-semibold" x-text="userEmail"></div>
+          <div class="text-xs capitalize px-2 py-0.5 rounded-full inline-block mt-0.5"
+               :class="userRole === 'admin' ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300' : 'bg-gray-100 text-gray-500 dark:bg-gray-800'"
+               x-text="userRole === 'admin' ? '👑 Admin' : '👁 Viewer'"></div>
+        </div>
+      </div>
+      <button @click="profileModal = false" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 text-xl font-light">✕</button>
+    </div>
+
+    <!-- Form -->
+    <form @submit.prevent="saveProfile()" class="px-6 py-5 space-y-4">
+      <div>
+        <label class="block text-sm font-medium mb-1.5">Full Name</label>
+        <input x-model="profileForm.full_name" type="text" placeholder="Your name"
+               class="w-full border rounded-xl px-3.5 py-2.5 text-sm dark:bg-gray-800 dark:border-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+      </div>
+
+      <div>
+        <label class="block text-sm font-medium mb-1.5">Email</label>
+        <input x-model="profileForm.email" type="email" disabled
+               class="w-full border rounded-xl px-3.5 py-2.5 text-sm bg-gray-50 dark:bg-gray-800/50 dark:border-gray-700 text-gray-400 cursor-not-allowed" />
+        <p class="text-xs text-gray-400 mt-1">Email cannot be changed here</p>
+      </div>
+
+      <div class="border-t dark:border-gray-800 pt-4">
+        <p class="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-3">Change Password (optional)</p>
+        <div class="space-y-3">
+          <div>
+            <label class="block text-sm font-medium mb-1.5">New Password</label>
+            <input x-model="profileForm.password" type="password" placeholder="Leave blank to keep current"
+                   class="w-full border rounded-xl px-3.5 py-2.5 text-sm dark:bg-gray-800 dark:border-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <div>
+            <label class="block text-sm font-medium mb-1.5">Confirm Password</label>
+            <input x-model="profileForm.confirm_password" type="password" placeholder="Repeat new password"
+                   class="w-full border rounded-xl px-3.5 py-2.5 text-sm dark:bg-gray-800 dark:border-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+        </div>
+      </div>
+
+      <div x-show="profileError" class="flex items-center gap-2 bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 px-3 py-2 rounded-lg text-sm">
+        ⚠ <span x-text="profileError"></span>
+      </div>
+      <div x-show="profileSuccess" class="flex items-center gap-2 bg-green-50 dark:bg-green-900/20 text-green-600 dark:text-green-400 px-3 py-2 rounded-lg text-sm">
+        ✅ <span x-text="profileSuccess"></span>
+      </div>
+
+      <div class="flex gap-3 pt-1">
+        <button type="submit"
+                class="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-2.5 rounded-xl text-sm font-semibold shadow transition-colors">
+          Save Changes
+        </button>
+        <button type="button" @click="profileModal = false"
+                class="px-5 py-2.5 rounded-xl text-sm border dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
+          Cancel
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+{% block scripts %}{% endblock %}
+</body>
+</html>

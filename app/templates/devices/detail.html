@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+{% block title %}Device Detail — {{ app_name }}{% endblock %}
+{% block page_title %}Device Detail{% endblock %}
+{% block content %}
+<div x-data="deviceDetail({{ device_id }})" x-init="load()">
+  <div class="flex gap-3 mb-4">
+    <a href="/devices" class="text-blue-600 hover:underline text-sm">← Back to Devices</a>
+  </div>
+
+  <template x-if="device">
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <!-- Info card -->
+      <div class="bg-white dark:bg-gray-800 rounded-xl shadow p-5 lg:col-span-1">
+        <div class="flex items-start justify-between mb-4">
+          <div>
+            <h2 class="text-xl font-bold" x-text="device.name"></h2>
+            <div class="text-gray-500 font-mono text-sm" x-text="device.ip"></div>
+          </div>
+          <span :class="device.status === 'online' ? 'bg-green-100 text-green-700' : device.status === 'offline' ? 'bg-red-100 text-red-700' : 'bg-gray-100 text-gray-500'"
+                class="px-3 py-1 rounded-full text-sm font-medium" x-text="device.status"></span>
+        </div>
+        <dl class="space-y-2 text-sm">
+          <div class="flex justify-between"><dt class="text-gray-500">Type</dt><dd x-text="device.device_type"></dd></div>
+          <div class="flex justify-between"><dt class="text-gray-500">Model</dt><dd x-text="device.model || '—'"></dd></div>
+          <div class="flex justify-between"><dt class="text-gray-500">Location</dt><dd x-text="device.location || '—'"></dd></div>
+          <div class="flex justify-between"><dt class="text-gray-500">Response</dt><dd x-text="device.last_response_ms ? device.last_response_ms.toFixed(1)+'ms' : '—'"></dd></div>
+          <div class="flex justify-between"><dt class="text-gray-500">Last Seen</dt><dd x-text="device.last_seen ? formatDate(device.last_seen) : '—'"></dd></div>
+          <div class="flex justify-between"><dt class="text-gray-500">Exception</dt><dd x-text="device.is_exception ? 'Yes' : 'No'"></dd></div>
+          <div class="flex justify-between"><dt class="text-gray-500">Active</dt><dd x-text="device.is_active ? 'Yes' : 'No'"></dd></div>
+        </dl>
+        <div x-show="device.notes" class="mt-3 text-sm text-gray-600 dark:text-gray-400 border-t pt-3" x-text="device.notes"></div>
+        <div class="flex gap-2 mt-4">
+          <button @click="pingNow()" class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded text-sm">Ping Now</button>
+          <a :href="'/devices/' + device.id + '/edit'" class="bg-yellow-500 hover:bg-yellow-600 text-white px-3 py-1.5 rounded text-sm">Edit</a>
+        </div>
+        <div x-show="pingResult" class="mt-3 text-sm p-2 rounded" :class="pingResult?.status === 'online' ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'"
+             x-text="pingResult ? `${pingResult.status} ${pingResult.response_ms ? pingResult.response_ms.toFixed(1)+'ms' : ''}` : ''"></div>
+      </div>
+
+      <!-- Logs + chart -->
+      <div class="lg:col-span-2 space-y-4">
+        <div class="bg-white dark:bg-gray-800 rounded-xl shadow p-4">
+          <h3 class="font-semibold mb-3">Ping History (sparkline)</h3>
+          <canvas id="sparkline" height="60"></canvas>
+        </div>
+
+        <!-- Port scan -->
+        <div class="bg-white dark:bg-gray-800 rounded-xl shadow p-4">
+          <h3 class="font-semibold mb-3">Port Scan</h3>
+          <div class="flex gap-2 mb-3">
+            <input x-model="scanPorts" type="text" placeholder="80,443 or web/db/common" class="border rounded px-3 py-1.5 text-sm dark:bg-gray-700 dark:border-gray-600 w-48" />
+            <button @click="runScan()" class="bg-purple-600 hover:bg-purple-700 text-white px-3 py-1.5 rounded text-sm">Scan</button>
+          </div>
+          <template x-if="scanResults.length > 0">
+            <table class="w-full text-xs">
+              <thead><tr class="text-left text-gray-500"><th class="py-1">Port</th><th>Service</th><th>State</th><th>Response</th></tr></thead>
+              <tbody>
+                <template x-for="r in scanResults.filter(r => r.state === 'open')" :key="r.port">
+                  <tr class="border-t dark:border-gray-700">
+                    <td class="py-1 font-mono" x-text="r.port"></td>
+                    <td x-text="r.service_name || '—'"></td>
+                    <td class="text-green-600 font-medium" x-text="r.state"></td>
+                    <td x-text="r.response_ms ? r.response_ms.toFixed(0)+'ms' : '—'"></td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </template>
+          <div x-show="scanning" class="text-sm text-gray-400">Scanning…</div>
+        </div>
+
+        <!-- Recent logs -->
+        <div class="bg-white dark:bg-gray-800 rounded-xl shadow p-4">
+          <h3 class="font-semibold mb-3">Recent Ping Logs</h3>
+          <table class="w-full text-xs">
+            <thead><tr class="text-left text-gray-500"><th class="py-1">Time</th><th>Status</th><th>Response</th><th>Error</th></tr></thead>
+            <tbody>
+              <template x-for="l in logs" :key="l.id">
+                <tr class="border-t dark:border-gray-700">
+                  <td class="py-1 text-gray-400" x-text="formatDate(l.timestamp)"></td>
+                  <td :class="l.status === 'online' ? 'text-green-600' : 'text-red-500'" x-text="l.status"></td>
+                  <td x-text="l.response_ms ? l.response_ms.toFixed(1)+'ms' : '—'"></td>
+                  <td class="text-gray-400 truncate max-w-xs" x-text="l.error_msg || ''"></td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </template>
+</div>
+
+<script>
+function deviceDetail(deviceId) {
+  return {
+    device: null, logs: [], pingResult: null, scanPorts: 'common', scanResults: [], scanning: false, chart: null,
+    async load() {
+      const r = await apiFetch(`/api/v1/devices/${deviceId}`);
+      if (r) this.device = r.data;
+      const l = await apiFetch(`/api/v1/devices/${deviceId}/logs?page_size=50`);
+      if (l) { this.logs = l.data; this.$nextTick(() => this.drawSparkline(l.data)); }
+    },
+    async pingNow() {
+      const r = await apiFetch(`/api/v1/devices/${deviceId}/ping`, { method: 'POST' });
+      if (r) { this.pingResult = r.data; if (this.device) { this.device.status = r.data.status; this.device.last_response_ms = r.data.response_ms; } }
+    },
+    async runScan() {
+      this.scanning = true; this.scanResults = [];
+      const r = await apiFetch(`/api/v1/devices/${deviceId}/scan`, { method: 'POST', body: JSON.stringify({ ports: this.scanPorts }) });
+      this.scanning = false;
+      if (r) this.scanResults = r.data;
+    },
+    drawSparkline(logs) {
+      const ctx = document.getElementById('sparkline')?.getContext('2d');
+      if (!ctx) return;
+      const reversed = [...logs].reverse();
+      const labels = reversed.map(l => formatDateShort(l.timestamp));
+      const values = reversed.map(l => l.response_ms ?? 0);
+      if (this.chart) this.chart.destroy();
+      this.chart = new Chart(ctx, {
+        type: 'line',
+        data: { labels, datasets: [{ data: values, borderColor: '#10b981', tension: 0.3, pointRadius: 0, fill: true, backgroundColor: 'rgba(16,185,129,0.1)' }] },
+        options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+      });
+    }
+  };
+}
+</script>
+{% endblock %}

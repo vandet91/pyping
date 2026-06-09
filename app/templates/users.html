@@ -1,0 +1,268 @@
+{% extends "base.html" %}
+{% block title %}Users — {{ app_name }}{% endblock %}
+{% block page_title %}User Management{% endblock %}
+{% block content %}
+<div x-data="userManager()" x-init="load()">
+
+  <!-- Header actions -->
+  <div class="flex items-center justify-between mb-5">
+    <p class="text-sm text-gray-500 dark:text-gray-400">Manage accounts, roles, and permissions.</p>
+    <button @click="openInvite()"
+      class="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium shadow">
+      ＋ Add User
+    </button>
+  </div>
+
+  <!-- Users table -->
+  <div class="bg-white dark:bg-gray-900 rounded-2xl shadow overflow-hidden">
+    <table class="w-full text-sm">
+      <thead class="bg-gray-50 dark:bg-gray-800 border-b dark:border-gray-700">
+        <tr>
+          <th class="px-5 py-3.5 text-left font-semibold text-gray-600 dark:text-gray-300">User</th>
+          <th class="px-5 py-3.5 text-left font-semibold text-gray-600 dark:text-gray-300">Role</th>
+          <th class="px-5 py-3.5 text-left font-semibold text-gray-600 dark:text-gray-300">Status</th>
+          <th class="px-5 py-3.5 text-left font-semibold text-gray-600 dark:text-gray-300">Verified</th>
+          <th class="px-5 py-3.5 text-right font-semibold text-gray-600 dark:text-gray-300">Actions</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
+        <template x-if="loading">
+          <template x-for="i in 4" :key="i">
+            <tr><td colspan="5" class="px-5 py-3"><div class="skeleton h-5 w-full rounded"></div></td></tr>
+          </template>
+        </template>
+        <template x-if="!loading && users.length === 0">
+          <tr><td colspan="5" class="px-5 py-10 text-center text-gray-400">No users found</td></tr>
+        </template>
+        <template x-for="u in users" :key="u.id">
+          <tr class="hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors">
+
+            <!-- User info -->
+            <td class="px-5 py-4">
+              <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold text-white shrink-0"
+                     :class="u.role === 'admin' ? 'bg-blue-500' : 'bg-slate-400'">
+                  <span x-text="u.email[0].toUpperCase()"></span>
+                </div>
+                <div>
+                  <div class="font-medium text-gray-900 dark:text-gray-100" x-text="u.email"></div>
+                  <div class="text-xs text-gray-400" x-text="u.full_name || 'No name set'"></div>
+                </div>
+              </div>
+            </td>
+
+            <!-- Role badge + changer -->
+            <td class="px-5 py-4">
+              <select
+                x-model="u.role"
+                @change="changeRole(u)"
+                :class="u.role === 'admin'
+                  ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300 border-blue-200 dark:border-blue-700'
+                  : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-600'"
+                class="border rounded-lg px-2.5 py-1 text-xs font-semibold focus:outline-none cursor-pointer">
+                <option value="admin">👑 Admin</option>
+                <option value="viewer">👁 Viewer</option>
+              </select>
+            </td>
+
+            <!-- Active toggle -->
+            <td class="px-5 py-4">
+              <button @click="toggleActive(u)"
+                :class="u.is_active ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' : 'bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400'"
+                class="px-3 py-1 rounded-full text-xs font-medium hover:opacity-80 transition-opacity"
+                x-text="u.is_active ? '✅ Active' : '🚫 Inactive'">
+              </button>
+            </td>
+
+            <!-- Verified -->
+            <td class="px-5 py-4">
+              <span :class="u.is_verified ? 'text-green-500' : 'text-gray-400'"
+                    x-text="u.is_verified ? '✔ Verified' : '— Unverified'"
+                    class="text-xs"></span>
+            </td>
+
+            <!-- Actions -->
+            <td class="px-5 py-4">
+              <div class="flex items-center justify-end gap-2">
+                <button @click="openResetPw(u)"
+                  class="text-xs px-3 py-1.5 rounded-lg border border-gray-200 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
+                  🔑 Reset PW
+                </button>
+                <button @click="deleteUser(u)"
+                  class="text-xs px-3 py-1.5 rounded-lg border border-red-200 dark:border-red-800 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors">
+                  🗑 Delete
+                </button>
+              </div>
+            </td>
+
+          </tr>
+        </template>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Stats -->
+  <div class="grid grid-cols-3 gap-4 mt-5">
+    <div class="bg-white dark:bg-gray-900 rounded-xl shadow p-4 text-center">
+      <div class="text-2xl font-bold text-blue-600" x-text="users.length"></div>
+      <div class="text-xs text-gray-500 mt-1">Total Users</div>
+    </div>
+    <div class="bg-white dark:bg-gray-900 rounded-xl shadow p-4 text-center">
+      <div class="text-2xl font-bold text-purple-500" x-text="users.filter(u=>u.role==='admin').length"></div>
+      <div class="text-xs text-gray-500 mt-1">Admins</div>
+    </div>
+    <div class="bg-white dark:bg-gray-900 rounded-xl shadow p-4 text-center">
+      <div class="text-2xl font-bold text-green-500" x-text="users.filter(u=>u.is_active).length"></div>
+      <div class="text-xs text-gray-500 mt-1">Active</div>
+    </div>
+  </div>
+
+  <!-- Reset Password Modal -->
+  <div x-show="pwModal" x-cloak class="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+    <div class="bg-white dark:bg-gray-900 rounded-2xl shadow-2xl p-6 w-full max-w-sm mx-4" @click.stop>
+      <h3 class="font-semibold text-lg mb-1">Reset Password</h3>
+      <p class="text-sm text-gray-500 mb-4" x-text="'For: ' + (pwUser?.email || '')"></p>
+      <form @submit.prevent="submitResetPw()" class="space-y-3">
+        <div>
+          <label class="block text-sm font-medium mb-1">New Password</label>
+          <input x-model="newPassword" type="password" minlength="6" required
+                 class="w-full border rounded-lg px-3 py-2 text-sm dark:bg-gray-800 dark:border-gray-600" />
+        </div>
+        <div x-show="pwError" class="text-red-500 text-sm" x-text="pwError"></div>
+        <div class="flex gap-3 pt-1">
+          <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium">Save</button>
+          <button type="button" @click="pwModal = false" class="px-4 py-2 rounded-lg text-sm border dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-800">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Add User Modal -->
+  <div x-show="inviteModal" x-cloak class="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+    <div class="bg-white dark:bg-gray-900 rounded-2xl shadow-2xl p-6 w-full max-w-sm mx-4" @click.stop>
+      <h3 class="font-semibold text-lg mb-4">Add New User</h3>
+      <form @submit.prevent="submitInvite()" class="space-y-3">
+        <div>
+          <label class="block text-sm font-medium mb-1">Email</label>
+          <input x-model="inviteForm.email" type="email" required
+                 class="w-full border rounded-lg px-3 py-2 text-sm dark:bg-gray-800 dark:border-gray-600" />
+        </div>
+        <div>
+          <label class="block text-sm font-medium mb-1">Password</label>
+          <input x-model="inviteForm.password" type="password" minlength="8" required
+                 class="w-full border rounded-lg px-3 py-2 text-sm dark:bg-gray-800 dark:border-gray-600" />
+        </div>
+        <div>
+          <label class="block text-sm font-medium mb-1">Role</label>
+          <select x-model="inviteForm.role" class="w-full border rounded-lg px-3 py-2 text-sm dark:bg-gray-800 dark:border-gray-600">
+            <option value="viewer">👁 Viewer</option>
+            <option value="admin">👑 Admin</option>
+          </select>
+        </div>
+        <div x-show="inviteError" class="text-red-500 text-sm" x-text="inviteError"></div>
+        <div class="flex gap-3 pt-1">
+          <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium">Create User</button>
+          <button type="button" @click="inviteModal = false" class="px-4 py-2 rounded-lg text-sm border dark:border-gray-600">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div x-show="toast" x-cloak
+       class="fixed bottom-5 right-5 bg-gray-900 dark:bg-gray-700 text-white px-4 py-3 rounded-xl shadow-lg text-sm flex items-center gap-2"
+       x-text="toast"></div>
+</div>
+
+<script>
+function userManager() {
+  return {
+    users: [], loading: true,
+    pwModal: false, pwUser: null, newPassword: '', pwError: '',
+    inviteModal: false, inviteForm: { email: '', password: '', role: 'viewer' }, inviteError: '',
+    toast: '',
+
+    async load() {
+      this.loading = true;
+      const r = await apiFetch('/api/v1/users-admin');
+      this.users = r?.data || [];
+      this.loading = false;
+    },
+
+    async changeRole(u) {
+      // u.role is already updated by x-model — send to server
+      const r = await apiFetch(`/api/v1/users-admin/${u.id}/role`, {
+        method: 'PUT', body: JSON.stringify({ role: u.role })
+      });
+      if (r) {
+        this.showToast(`✅ ${u.email} → ${u.role}`);
+        await this.load(); // reload so all reactive bindings refresh
+      }
+    },
+
+    async toggleActive(u) {
+      const newState = !u.is_active;
+      if (!newState) {
+        const myEmail = localStorage.getItem('pyping_email');
+        if (u.email === myEmail) { this.showToast('⚠️ Cannot deactivate your own account'); return; }
+      }
+      const r = await apiFetch(`/api/v1/users-admin/${u.id}/active`, {
+        method: 'PUT', body: JSON.stringify({ is_active: newState })
+      });
+      if (r) {
+        this.showToast(`✅ ${u.email} ${newState ? 'activated' : 'deactivated'}`);
+        await this.load();
+      }
+    },
+
+    async deleteUser(u) {
+      if (!confirm(`Delete user ${u.email}?\n\nThis cannot be undone.`)) return;
+      const r = await apiFetch(`/api/v1/users-admin/${u.id}`, { method: 'DELETE' });
+      if (r) {
+        this.showToast('🗑 User deleted');
+        await this.load();
+      }
+    },
+
+    openResetPw(u) { this.pwUser = u; this.newPassword = ''; this.pwError = ''; this.pwModal = true; },
+
+    async submitResetPw() {
+      this.pwError = '';
+      if (this.newPassword.length < 6) { this.pwError = 'Password must be at least 6 characters'; return; }
+      const r = await apiFetch(`/api/v1/users-admin/${this.pwUser.id}/password`, {
+        method: 'PUT', body: JSON.stringify({ password: this.newPassword })
+      });
+      if (!r) { this.pwError = 'Failed — check console'; return; }
+      this.pwModal = false;
+      this.showToast('✅ Password updated');
+    },
+
+    openInvite() { this.inviteForm = { email: '', password: '', role: 'viewer' }; this.inviteError = ''; this.inviteModal = true; },
+
+    async submitInvite() {
+      this.inviteError = '';
+      const r = await apiFetch('/api/v1/auth/register', {
+        method: 'POST',
+        body: JSON.stringify({ email: this.inviteForm.email, password: this.inviteForm.password })
+      });
+      if (!r?.id) { this.inviteError = r?.detail || 'Registration failed'; return; }
+      // If admin role requested, set it after registration
+      if (this.inviteForm.role === 'admin') {
+        const list = await apiFetch('/api/v1/users-admin');
+        const newUser = list?.data?.find(u => u.email === this.inviteForm.email);
+        if (newUser) {
+          await apiFetch(`/api/v1/users-admin/${newUser.id}/role`, {
+            method: 'PUT', body: JSON.stringify({ role: 'admin' })
+          });
+        }
+      }
+      this.inviteModal = false;
+      this.showToast(`✅ User ${this.inviteForm.email} created`);
+      await this.load();
+    },
+
+    showToast(msg) { this.toast = msg; setTimeout(() => this.toast = '', 3500); },
+  };
+}
+</script>
+{% endblock %}
