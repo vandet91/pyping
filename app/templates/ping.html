@@ -36,110 +36,178 @@
   <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
 
     <!-- Ping by Type -->
-    <div class="bg-white dark:bg-gray-800 rounded-xl shadow p-5">
-      <h2 class="font-semibold mb-4">📦 Ping by Device Type</h2>
+    <div class="bg-white dark:bg-gray-900 rounded-xl shadow p-5">
+      <h2 class="font-semibold mb-3">📦 Ping by Device Type</h2>
       <div class="grid grid-cols-3 gap-2">
         <template x-for="type in deviceTypes" :key="type">
           <button @click="pingByType(type)"
-            class="border dark:border-gray-600 rounded-lg px-3 py-2 text-sm hover:bg-blue-50 dark:hover:bg-blue-900/30 hover:border-blue-400 transition-colors text-left">
+            class="border dark:border-gray-700 rounded-lg px-3 py-2 text-xs hover:bg-blue-50 dark:hover:bg-blue-900/30 hover:border-blue-400 transition-colors text-left">
             <span x-text="typeIcon(type)" class="mr-1"></span>
-            <span x-text="type" class="capitalize"></span>
+            <span x-text="type.replace(/_/g,' ')" class="capitalize"></span>
           </button>
         </template>
       </div>
     </div>
 
-    <!-- Ping by Location -->
-    <div class="bg-white dark:bg-gray-800 rounded-xl shadow p-5">
-      <h2 class="font-semibold mb-4">📍 Ping by Location</h2>
+    <!-- Ping by Location — with live search -->
+    <div class="bg-white dark:bg-gray-900 rounded-xl shadow p-5">
+      <h2 class="font-semibold mb-3">📍 Ping by Location</h2>
+
+      <!-- Live search filter -->
+      <div class="relative mb-3">
+        <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm">🔍</span>
+        <input
+          x-model="locationSearch"
+          type="text"
+          placeholder="Filter locations…"
+          class="w-full border dark:border-gray-700 rounded-lg pl-8 pr-3 py-2 text-sm dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-green-500"
+        />
+      </div>
+
       <template x-if="locations.length === 0">
         <p class="text-sm text-gray-400">No locations set on devices yet.</p>
       </template>
-      <div class="grid grid-cols-2 gap-2">
-        <template x-for="loc in locations" :key="loc">
+
+      <!-- Filtered location buttons -->
+      <div class="grid grid-cols-2 gap-2 max-h-48 overflow-y-auto pr-1">
+        <template x-for="loc in filteredLocations" :key="loc">
           <button @click="pingByLocation(loc)"
-            class="border dark:border-gray-600 rounded-lg px-3 py-2 text-sm hover:bg-green-50 dark:hover:bg-green-900/30 hover:border-green-400 transition-colors text-left truncate">
+            class="border dark:border-gray-700 rounded-lg px-3 py-2 text-sm hover:bg-green-50 dark:hover:bg-green-900/30 hover:border-green-400 transition-colors text-left truncate">
             📍 <span x-text="loc"></span>
           </button>
         </template>
-      </div>
-      <!-- Custom location -->
-      <div class="flex gap-2 mt-3">
-        <input x-model="customLocation" type="text" placeholder="Custom location…"
-               class="flex-1 border rounded px-3 py-1.5 text-sm dark:bg-gray-700 dark:border-gray-600" />
-        <button @click="pingByLocation(customLocation)"
-                class="bg-green-600 hover:bg-green-700 text-white px-3 py-1.5 rounded text-sm">Ping</button>
+        <template x-if="filteredLocations.length === 0 && locationSearch">
+          <p class="col-span-2 text-xs text-gray-400 py-2">No locations match "<span x-text="locationSearch"></span>"</p>
+        </template>
       </div>
     </div>
   </div>
 
-  <!-- Custom IP / Name Ping -->
-  <div class="bg-white dark:bg-gray-800 rounded-xl shadow p-5 mb-6">
-    <h2 class="font-semibold mb-4">🎯 Ping Specific Device</h2>
-    <div class="flex gap-2">
-      <input x-model="singleQuery" type="text" placeholder="Device name or IP address…"
-             @keydown.enter="pingSingle()"
-             class="flex-1 border rounded-lg px-3 py-2 text-sm dark:bg-gray-700 dark:border-gray-600" />
-      <button @click="pingSingle()" class="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2 rounded-lg text-sm font-medium">
-        Ping
-      </button>
+  <!-- Ping Specific Device — with live autocomplete -->
+  <div class="bg-white dark:bg-gray-900 rounded-xl shadow p-5 mb-6">
+    <h2 class="font-semibold mb-3">🎯 Ping Specific Device</h2>
+
+    <div class="relative">
+      <div class="flex gap-2">
+        <div class="relative flex-1">
+          <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm">🔍</span>
+          <input
+            x-model="singleQuery"
+            @input.debounce.300ms="searchDevices()"
+            @keydown.enter="pingSingle()"
+            @keydown.escape="suggestions = []"
+            @keydown.arrow-down.prevent="moveSuggestion(1)"
+            @keydown.arrow-up.prevent="moveSuggestion(-1)"
+            type="text"
+            placeholder="Type device name or IP…"
+            autocomplete="off"
+            class="w-full border dark:border-gray-700 rounded-lg pl-9 pr-3 py-2.5 text-sm dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
+          <!-- Autocomplete dropdown -->
+          <div x-show="suggestions.length > 0"
+               x-cloak
+               @click.outside="suggestions = []"
+               class="absolute z-30 left-0 right-0 top-full mt-1 bg-white dark:bg-gray-800 border dark:border-gray-700 rounded-xl shadow-xl overflow-hidden">
+            <template x-for="(s, idx) in suggestions" :key="s.id">
+              <button
+                @click="selectSuggestion(s)"
+                :class="idx === suggestionIndex ? 'bg-blue-50 dark:bg-blue-900/30' : 'hover:bg-gray-50 dark:hover:bg-gray-700'"
+                class="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-left transition-colors">
+                <span :class="s.status === 'online' ? 'text-green-500' : s.status === 'offline' ? 'text-red-500' : 'text-gray-400'"
+                      x-text="s.status === 'online' ? '🟢' : s.status === 'offline' ? '🔴' : '❓'"></span>
+                <div class="flex-1 min-w-0">
+                  <div class="font-medium truncate" x-text="s.name"></div>
+                  <div class="text-xs text-gray-400 font-mono" x-text="s.ip + (s.location ? ' · ' + s.location : '')"></div>
+                </div>
+                <span class="text-xs text-gray-400 capitalize shrink-0" x-text="s.device_type?.replace(/_/g,' ')"></span>
+              </button>
+            </template>
+          </div>
+        </div>
+        <button @click="pingSingle()" :disabled="!singleQuery || running"
+                class="bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white px-5 py-2.5 rounded-lg text-sm font-medium whitespace-nowrap">
+          Ping
+        </button>
+      </div>
     </div>
+
+    <!-- Single ping result -->
     <template x-if="singleResult">
-      <div class="mt-3 p-3 rounded-lg text-sm"
-           :class="singleResult.status === 'online' ? 'bg-green-50 dark:bg-green-900/20 text-green-700' : 'bg-red-50 dark:bg-red-900/20 text-red-600'">
-        <span x-text="singleResult.status === 'online' ? '🟢' : '🔴'"></span>
-        <strong x-text="singleResult.name"></strong> (<span x-text="singleResult.ip"></span>)
-        — <span x-text="singleResult.status"></span>
-        <span x-show="singleResult.response_ms" x-text="' · ' + singleResult.response_ms?.toFixed(1) + 'ms'"></span>
-        <span x-show="singleResult.error" class="text-red-400" x-text="' · ' + singleResult.error"></span>
+      <div class="mt-3 p-3.5 rounded-xl text-sm flex items-start gap-3"
+           :class="singleResult.status === 'online'
+             ? 'bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800'
+             : 'bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800'">
+        <span class="text-xl" x-text="singleResult.status === 'online' ? '🟢' : '🔴'"></span>
+        <div>
+          <div class="font-semibold" x-text="singleResult.name"></div>
+          <div class="text-xs text-gray-500 font-mono" x-text="singleResult.ip"></div>
+          <div class="mt-1 flex gap-3 flex-wrap">
+            <span :class="singleResult.status === 'online' ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400'"
+                  class="font-medium capitalize" x-text="singleResult.status"></span>
+            <span x-show="singleResult.response_ms" class="text-gray-500"
+                  x-text="'⏱ ' + singleResult.response_ms?.toFixed(1) + 'ms'"></span>
+            <span x-show="singleResult.error_msg" class="text-red-400"
+                  x-text="singleResult.error_msg"></span>
+          </div>
+        </div>
       </div>
     </template>
   </div>
 
-  <!-- Progress / Running indicator -->
+  <!-- Running indicator -->
   <div x-show="running" class="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-700 rounded-xl p-4 mb-6 flex items-center gap-3">
-    <svg class="animate-spin h-5 w-5 text-blue-600" fill="none" viewBox="0 0 24 24">
+    <svg class="animate-spin h-5 w-5 text-blue-600 shrink-0" fill="none" viewBox="0 0 24 24">
       <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
       <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"></path>
     </svg>
     <span class="text-blue-700 dark:text-blue-300 text-sm font-medium" x-text="runningLabel"></span>
   </div>
 
-  <!-- Results -->
+  <!-- Bulk Results table -->
   <template x-if="results.length > 0">
-    <div class="bg-white dark:bg-gray-800 rounded-xl shadow overflow-hidden">
-      <div class="px-5 py-4 border-b dark:border-gray-700 flex items-center justify-between">
+    <div class="bg-white dark:bg-gray-900 rounded-xl shadow overflow-hidden">
+      <div class="px-5 py-4 border-b dark:border-gray-700 flex flex-wrap items-center gap-4">
         <h2 class="font-semibold">Results</h2>
         <div class="flex gap-4 text-sm">
-          <span class="text-green-600">🟢 Online: <strong x-text="results.filter(r=>r.status==='online').length"></strong></span>
-          <span class="text-red-500">🔴 Offline: <strong x-text="results.filter(r=>r.status!=='online').length"></strong></span>
+          <span class="text-green-600">🟢 <strong x-text="results.filter(r=>r.status==='online').length"></strong></span>
+          <span class="text-red-500">🔴 <strong x-text="results.filter(r=>r.status!=='online').length"></strong></span>
           <span class="text-gray-400">Total: <strong x-text="results.length"></strong></span>
         </div>
+        <!-- Filter results -->
+        <div class="flex-1"></div>
+        <input x-model="resultFilter" type="text" placeholder="Filter results…"
+               class="border dark:border-gray-700 rounded-lg px-3 py-1.5 text-sm dark:bg-gray-800 w-44 focus:outline-none focus:ring-2 focus:ring-blue-500" />
       </div>
       <div class="overflow-x-auto">
         <table class="w-full text-sm">
-          <thead class="bg-gray-50 dark:bg-gray-700 text-left">
+          <thead class="bg-gray-50 dark:bg-gray-800 text-left">
             <tr>
-              <th class="px-4 py-3 font-semibold">Name</th>
-              <th class="px-4 py-3 font-semibold">IP</th>
-              <th class="px-4 py-3 font-semibold">Status</th>
-              <th class="px-4 py-3 font-semibold">Response</th>
-              <th class="px-4 py-3 font-semibold">Error</th>
+              <th class="px-4 py-3 font-semibold text-gray-600 dark:text-gray-300">Name</th>
+              <th class="px-4 py-3 font-semibold text-gray-600 dark:text-gray-300">IP</th>
+              <th class="px-4 py-3 font-semibold text-gray-600 dark:text-gray-300">Status</th>
+              <th class="px-4 py-3 font-semibold text-gray-600 dark:text-gray-300">Response</th>
+              <th class="px-4 py-3 font-semibold text-gray-600 dark:text-gray-300">Error</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-gray-100 dark:divide-gray-700">
-            <template x-for="r in results" :key="r.id">
-              <tr class="hover:bg-gray-50 dark:hover:bg-gray-700">
-                <td class="px-4 py-2 font-medium">
+          <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
+            <template x-for="r in filteredResults" :key="r.id">
+              <tr class="hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors">
+                <td class="px-4 py-2.5 font-medium">
                   <a :href="'/devices/' + r.id" class="text-blue-600 hover:underline" x-text="r.name"></a>
                 </td>
-                <td class="px-4 py-2 font-mono text-gray-600" x-text="r.ip"></td>
-                <td class="px-4 py-2">
-                  <span :class="r.status === 'online' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-600'"
-                        class="px-2 py-0.5 rounded-full text-xs font-medium" x-text="r.status"></span>
+                <td class="px-4 py-2.5">
+                  <span class="font-mono text-xs bg-gray-100 dark:bg-gray-700 px-2 py-0.5 rounded" x-text="r.ip"></span>
                 </td>
-                <td class="px-4 py-2 text-gray-600" x-text="r.response_ms ? r.response_ms.toFixed(1)+'ms' : '—'"></td>
-                <td class="px-4 py-2 text-red-400 text-xs" x-text="r.error || ''"></td>
+                <td class="px-4 py-2.5">
+                  <span :class="r.status === 'online'
+                    ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400'
+                    : 'bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400'"
+                    class="px-2.5 py-0.5 rounded-full text-xs font-semibold"
+                    x-text="r.status === 'online' ? '🟢 Online' : '🔴 Offline'"></span>
+                </td>
+                <td class="px-4 py-2.5 text-gray-600 dark:text-gray-400 text-xs font-mono"
+                    x-text="r.response_ms ? r.response_ms.toFixed(1)+'ms' : '—'"></td>
+                <td class="px-4 py-2.5 text-red-400 text-xs" x-text="r.error || ''"></td>
               </tr>
             </template>
           </tbody>
@@ -159,31 +227,76 @@ function pingCenter() {
                   'printer','camera','nvr','dvr','ups','pdu',
                   'iot','smart_tv','raspberry_pi','plc','pos','other'],
     locations: [],
-    customLocation: '',
+    locationSearch: '',
+
     singleQuery: '',
     singleResult: null,
+    suggestions: [],
+    suggestionIndex: -1,
+
     results: [],
+    resultFilter: '',
     running: false,
     runningLabel: 'Pinging…',
 
     async init() {
       const r = await apiFetch('/api/v1/devices/locations');
-      if (r) this.locations = r.data;
+      if (r) this.locations = r.data || [];
     },
 
+    // ── computed ────────────────────────────────────────────────────────────
+    get filteredLocations() {
+      if (!this.locationSearch) return this.locations;
+      const q = this.locationSearch.toLowerCase();
+      return this.locations.filter(l => l.toLowerCase().includes(q));
+    },
+
+    get filteredResults() {
+      if (!this.resultFilter) return this.results;
+      const q = this.resultFilter.toLowerCase();
+      return this.results.filter(r =>
+        r.name?.toLowerCase().includes(q) || r.ip?.includes(q)
+      );
+    },
+
+    // ── live device search / autocomplete ───────────────────────────────────
+    async searchDevices() {
+      this.suggestionIndex = -1;
+      if (!this.singleQuery || this.singleQuery.length < 1) {
+        this.suggestions = []; return;
+      }
+      const r = await apiFetch(`/api/v1/devices?search=${encodeURIComponent(this.singleQuery)}&page_size=8`);
+      this.suggestions = r?.data || [];
+    },
+
+    selectSuggestion(s) {
+      this.singleQuery = s.name;
+      this.suggestions = [];
+      this.pingSingleDevice(s.id, s.name, s.ip);
+    },
+
+    moveSuggestion(dir) {
+      if (!this.suggestions.length) return;
+      this.suggestionIndex = Math.max(-1, Math.min(this.suggestions.length - 1, this.suggestionIndex + dir));
+      if (this.suggestionIndex >= 0) this.singleQuery = this.suggestions[this.suggestionIndex].name;
+    },
+
+    // ── ping actions ────────────────────────────────────────────────────────
     typeIcon(type) {
-      const icons = { router:'🌐', switch:'🔀', server:'🖥️', workstation:'💻', printer:'🖨️',
-                      camera:'📷', access_point:'📡', firewall:'🛡️', iot:'💡', other:'📦' };
+      const icons = { router:'🌐', switch:'🔀', server:'🖥️', workstation:'💻', laptop:'💻',
+                      printer:'🖨️', camera:'📷', access_point:'📡', firewall:'🛡️',
+                      nas:'💾', ups:'🔋', iot:'💡', phone:'📱', other:'📦' };
       return icons[type] || '📦';
     },
 
-    async pingAll() { await this.runPing({}, 'Pinging all devices…'); },
-    async pingOnline() { await this.runPing({ status: 'online' }, 'Pinging online devices…'); },
-    async pingOffline() { await this.runPing({ status: 'offline' }, 'Pinging offline devices…'); },
+    async pingAll()        { await this.runPing({},                     'Pinging all devices…'); },
+    async pingOnline()     { await this.runPing({ status: 'online' },   'Pinging online devices…'); },
+    async pingOffline()    { await this.runPing({ status: 'offline' },  'Pinging offline devices…'); },
     async pingExceptions() { await this.runPing({ is_exception: true }, 'Pinging exception devices…'); },
-    async pingByType(type) { await this.runPing({ device_type: type }, `Pinging ${type} devices…`); },
+    async pingByType(type) { await this.runPing({ device_type: type },  `Pinging ${type.replace(/_/g,' ')} devices…`); },
     async pingByLocation(loc) {
-      if (!loc) return;
+      if (!loc?.trim()) return;
+      this.locationSearch = '';
       await this.runPing({ location: loc }, `Pinging devices in "${loc}"…`);
     },
 
@@ -192,28 +305,38 @@ function pingCenter() {
       this.runningLabel = label;
       this.results = [];
       this.singleResult = null;
+      this.resultFilter = '';
       const r = await apiFetch('/api/v1/devices/ping-bulk', { method: 'POST', body: JSON.stringify(filters) });
       this.running = false;
-      if (r) this.results = r.data;
+      if (r) this.results = r.data || [];
     },
 
     async pingSingle() {
-      if (!this.singleQuery) return;
-      this.running = true;
-      this.runningLabel = `Pinging ${this.singleQuery}…`;
-      this.singleResult = null;
+      this.suggestions = [];
+      if (!this.singleQuery?.trim()) return;
 
-      // Find device by name or IP first
+      // If a suggestion is highlighted, use it
+      if (this.suggestionIndex >= 0 && this.suggestions[this.suggestionIndex]) {
+        return this.selectSuggestion(this.suggestions[this.suggestionIndex]);
+      }
+
+      // Otherwise search by name/IP
       const search = await apiFetch(`/api/v1/devices?search=${encodeURIComponent(this.singleQuery)}&page_size=1`);
-      if (!search || !search.data?.length) {
-        this.running = false;
-        this.singleResult = { name: this.singleQuery, ip: this.singleQuery, status: 'not found', response_ms: null, error: 'Device not found' };
+      if (!search?.data?.length) {
+        this.singleResult = { name: this.singleQuery, ip: this.singleQuery, status: 'not found', response_ms: null, error_msg: 'Device not found in database' };
         return;
       }
-      const device = search.data[0];
-      const r = await apiFetch(`/api/v1/devices/${device.id}/ping`, { method: 'POST' });
+      const d = search.data[0];
+      await this.pingSingleDevice(d.id, d.name, d.ip);
+    },
+
+    async pingSingleDevice(id, name, ip) {
+      this.running = true;
+      this.runningLabel = `Pinging ${name} (${ip})…`;
+      this.singleResult = null;
+      const r = await apiFetch(`/api/v1/devices/${id}/ping`, { method: 'POST' });
       this.running = false;
-      if (r) this.singleResult = { name: device.name, ip: device.ip, ...r.data };
+      if (r) this.singleResult = { name, ip, ...r.data };
     },
   };
 }

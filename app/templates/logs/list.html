@@ -40,6 +40,13 @@
       <span x-text="pinging ? 'Pinging…' : 'Ping Now'"></span>
     </button>
 
+    <!-- Next run countdown -->
+    <div x-show="schedulerOn && nextRun"
+         class="flex items-center gap-1.5 text-xs bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 px-3 py-1.5 rounded-lg">
+      <span class="text-green-500">⏰</span>
+      <span class="text-green-700 dark:text-green-400">Next ping: <strong x-text="nextRunLabel"></strong></span>
+    </div>
+
     <div class="flex-1"></div>
 
     <div class="flex items-center gap-1.5 text-xs text-gray-400">
@@ -279,9 +286,11 @@ function logList() {
     schedulerOn: localStorage.getItem('pyping_scheduler') !== 'false',
     pingInterval: localStorage.getItem('pyping_interval') || '60',
     settingsLoaded: false,
-    autoRefresh: true, _timer: null,
+    autoRefresh: true, _timer: null, _countdownTimer: null,
     pinging: false,
     toast: '',
+    nextRun: null,
+    nextRunLabel: '',
 
     async load() {
       this.loading = true;
@@ -341,6 +350,7 @@ function logList() {
       this.showToast('Pinging all devices…');
       await apiFetch('/api/v1/scheduler/trigger', { method: 'POST' });
       await this.load();
+      await this.loadSchedulerStatus();
       this.pinging = false;
       this.showToast('Ping complete — logs updated');
     },
@@ -355,9 +365,38 @@ function logList() {
       if (r) { this.showToast(r.message); await this.load(); }
     },
 
+    async loadSchedulerStatus() {
+      const r = await apiFetch('/api/v1/scheduler/status');
+      if (!r?.data) return;
+      this.nextRun = r.data.next_run || null;
+      this._startCountdown();
+    },
+
+    _startCountdown() {
+      clearInterval(this._countdownTimer);
+      this._countdownTimer = setInterval(() => {
+        if (!this.nextRun) { this.nextRunLabel = ''; return; }
+        const diff = Math.max(0, Math.floor((new Date(this.nextRun) - Date.now()) / 1000));
+        if (diff <= 0) {
+          this.nextRunLabel = 'now…';
+          // Refresh status after it fires
+          setTimeout(() => this.loadSchedulerStatus(), 3000);
+        } else if (diff < 60) {
+          this.nextRunLabel = `${diff}s`;
+        } else {
+          const m = Math.floor(diff / 60), s = diff % 60;
+          this.nextRunLabel = `${m}m ${s.toString().padStart(2,'0')}s`;
+        }
+      }, 1000);
+    },
+
     startAutoRefresh() {
       this.loadSettings();
-      this._timer = setInterval(() => { if (this.autoRefresh) this.load(); }, 30000);
+      this.loadSchedulerStatus();
+      this._timer = setInterval(() => {
+        if (this.autoRefresh) this.load();
+        this.loadSchedulerStatus();
+      }, 30000);
     },
 
     prevPage() { if (this.page > 1) { this.page--; this.load(); } },
