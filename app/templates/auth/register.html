@@ -1,58 +1,95 @@
 {% extends "base.html" %}
 {% block title %}Register — {{ app_name }}{% endblock %}
-{% block page_title %}Register{% endblock %}
+{% block page_title %}{% endblock %}
 {% block content %}
-<!-- Dark mode toggle — top right corner -->
-<div class="fixed top-4 right-4">
-  <button @click="darkMode = !darkMode"
-          class="w-9 h-9 rounded-full bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow flex items-center justify-center text-lg hover:scale-110 transition-transform"
-          :title="darkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'">
-    <span x-text="darkMode ? '☀️' : '🌙'"></span>
-  </button>
+
+<!-- Dark mode toggle -->
+<div style="position:fixed;top:16px;right:16px;z-index:100;">
+  <button @click="darkMode = !darkMode" class="nes-btn btn-sm"
+          x-text="darkMode ? '☀ LIGHT' : '● DARK'"></button>
 </div>
 
-<div class="flex items-center justify-center min-h-[60vh]">
-  <div class="bg-white dark:bg-gray-800 rounded-xl shadow p-8 w-full max-w-sm" x-data="registerForm()">
-    <h2 class="text-2xl font-bold mb-6 text-center">Create Account</h2>
-    <form @submit.prevent="register()" class="space-y-4">
-      <div>
-        <label class="block text-sm font-medium mb-1">Email</label>
-        <input x-model="email" type="email" required autofocus class="w-full border rounded-lg px-3 py-2 text-sm dark:bg-gray-700 dark:border-gray-600" />
+<div style="display:flex;align-items:center;justify-content:center;min-height:60vh;">
+  <div style="width:100%;max-width:400px;" x-data="registerForm()">
+
+    <!-- Title -->
+    <div style="text-align:center;margin-bottom:24px;">
+      <div style="font-size:32px;margin-bottom:10px;">🌐</div>
+      <div style="font-family:'Press Start 2P',cursive;font-size:11px;color:#209cee;text-shadow:3px 3px 0 #000;margin-bottom:6px;">
+        {{ app_name }}
       </div>
-      <div>
-        <label class="block text-sm font-medium mb-1">Password</label>
-        <input x-model="password" type="password" required minlength="8" class="w-full border rounded-lg px-3 py-2 text-sm dark:bg-gray-700 dark:border-gray-600" />
+      <div style="font-family:'Press Start 2P',cursive;font-size:6px;color:#adafbc;">
+        CREATE NEW PLAYER
       </div>
-      <div>
-        <label class="block text-sm font-medium mb-1">Confirm Password</label>
-        <input x-model="confirm" type="password" required class="w-full border rounded-lg px-3 py-2 text-sm dark:bg-gray-700 dark:border-gray-600" />
-      </div>
-      <div x-show="error" class="text-red-500 text-sm" x-text="error"></div>
-      <div x-show="success" class="text-green-600 text-sm">Account created! <a href="/login" class="underline">Login</a></div>
-      <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white py-2 rounded-lg font-medium">Register</button>
-    </form>
-    <p class="text-center text-sm text-gray-500 mt-4">
-      Have an account? <a href="/login" class="text-blue-600 hover:underline">Login</a>
-    </p>
+    </div>
+
+    <!-- Register container -->
+    <div class="nes-container with-title">
+      <p class="title" style="font-size:8px;">NEW PLAYER</p>
+
+      <form @submit.prevent="register()" style="display:flex;flex-direction:column;gap:14px;">
+        <div>
+          <label class="retro-label">EMAIL ADDRESS</label>
+          <input x-model="email" type="email" required autofocus
+                 class="nes-input" style="width:100%;" placeholder="PLAYER@EMAIL.COM" />
+        </div>
+        <div>
+          <label class="retro-label">PASSWORD</label>
+          <input x-model="password" type="password" required minlength="8"
+                 class="nes-input" style="width:100%;" placeholder="MIN 8 CHARS" />
+        </div>
+        <div>
+          <label class="retro-label">CONFIRM PASSWORD</label>
+          <input x-model="confirm" type="password" required
+                 class="nes-input" style="width:100%;" placeholder="REPEAT PASSWORD" />
+        </div>
+
+        <div x-show="error"
+             style="font-size:6px;color:#e76e55;padding:8px;border:2px solid #e76e55;background:#fff0f0;line-height:2;"
+             x-text="'✕ ' + error"></div>
+        <div x-show="success"
+             style="font-size:6px;color:#4a8a00;padding:8px;border:2px solid #92cc41;background:#f0ffe0;line-height:2;"
+             x-text="'✓ ' + success"></div>
+
+        <button type="submit" class="nes-btn is-success" style="width:100%;">
+          ► CREATE PLAYER
+        </button>
+      </form>
+
+      <p style="text-align:center;font-size:6px;margin-top:14px;color:#adafbc;">
+        HAVE ACCOUNT?
+        <a href="/login" style="color:#209cee;text-decoration:none;"> [LOGIN]</a>
+      </p>
+    </div>
+
   </div>
 </div>
 
-<div class="fixed bottom-4 left-0 right-0 text-center">
-  <span class="text-xs text-gray-400 dark:text-gray-600 tracking-wide">
-    Powered by <span class="font-semibold text-gray-500 dark:text-gray-400 tracking-widest">STOTH007</span>
+<!-- Branding -->
+<div style="position:fixed;bottom:12px;left:0;right:0;text-align:center;pointer-events:none;">
+  <span style="font-family:'Press Start 2P',cursive;font-size:6px;color:#adafbc;">
+    POWERED BY <span style="color:#209cee;">STOTH007</span>
+    <span class="blink" style="color:#e76e55;">_</span>
   </span>
 </div>
+
 <script>
 function registerForm() {
   return {
-    email: '', password: '', confirm: '', error: '', success: false,
+    email: '', password: '', confirm: '', error: '', success: '',
     async register() {
-      this.error = '';
-      if (this.password !== this.confirm) { this.error = 'Passwords do not match'; return; }
-      const res = await fetch('/api/v1/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: this.email, password: this.password }) });
+      this.error = ''; this.success = '';
+      if (this.password !== this.confirm) { this.error = 'PASSWORDS DO NOT MATCH'; return; }
+      if (this.password.length < 8) { this.error = 'PASSWORD TOO SHORT (MIN 8)'; return; }
+      const res = await fetch('/api/v1/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: this.email, password: this.password })
+      });
       const data = await res.json();
-      if (!res.ok) { this.error = data.detail || 'Registration failed'; return; }
-      this.success = true;
+      if (!res.ok) { this.error = data.detail || 'REGISTRATION FAILED'; return; }
+      this.success = 'PLAYER CREATED! REDIRECTING...';
+      setTimeout(() => window.location.href = '/login', 1500);
     }
   };
 }

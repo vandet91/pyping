@@ -1,60 +1,55 @@
 {% extends "base.html" %}
 {% block title %}Dashboard — {{ app_name }}{% endblock %}
-{% block page_title %}Dashboard{% endblock %}
+{% block page_title %}[ DASHBOARD ]{% endblock %}
 {% block content %}
 <div x-data="dashboard()" x-init="load()">
 
-  <!-- Stats cards -->
+  <!-- Stat boxes -->
   <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-    <div class="stat-card blue">
-      <template x-if="loading"><div class="skeleton h-9 w-16 mb-2 rounded"></div></template>
-      <div x-show="!loading" class="stat-value text-blue-600 dark:text-blue-400" x-text="stats.total_devices ?? '—'"></div>
-      <div class="stat-label">Total Devices</div>
+    <div class="stat-box blue">
+      <template x-if="loading"><div class="skeleton h-8 w-16 mb-2"></div></template>
+      <span x-show="!loading" class="stat-value" style="color:#209cee;" x-text="stats.total_devices ?? '—'"></span>
+      <span class="stat-label">TOTAL DEVICES</span>
     </div>
-    <div class="stat-card green">
-      <template x-if="loading"><div class="skeleton h-9 w-12 mb-2 rounded"></div></template>
-      <div x-show="!loading" class="stat-value text-green-500" x-text="stats.online ?? '—'"></div>
-      <div class="stat-label">🟢 Online</div>
+    <div class="stat-box green">
+      <template x-if="loading"><div class="skeleton h-8 w-12 mb-2"></div></template>
+      <span x-show="!loading" class="stat-value" style="color:#92cc41;" x-text="stats.online ?? '—'"></span>
+      <span class="stat-label">■ ONLINE</span>
     </div>
-    <div class="stat-card red">
-      <template x-if="loading"><div class="skeleton h-9 w-12 mb-2 rounded"></div></template>
-      <div x-show="!loading" class="stat-value text-red-500" x-text="stats.offline ?? '—'"></div>
-      <div class="stat-label">🔴 Offline</div>
+    <div class="stat-box red">
+      <template x-if="loading"><div class="skeleton h-8 w-12 mb-2"></div></template>
+      <span x-show="!loading" class="stat-value" style="color:#e76e55;" x-text="stats.offline ?? '—'"></span>
+      <span class="stat-label">■ OFFLINE</span>
     </div>
-    <div class="stat-card amber">
-      <template x-if="loading"><div class="skeleton h-9 w-20 mb-2 rounded"></div></template>
-      <div x-show="!loading" class="stat-value text-amber-500" x-text="stats.avg_response_ms ? stats.avg_response_ms + 'ms' : '—'"></div>
-      <div class="stat-label">⚡ Avg Response</div>
+    <div class="stat-box amber">
+      <template x-if="loading"><div class="skeleton h-8 w-20 mb-2"></div></template>
+      <span x-show="!loading" class="stat-value" style="color:#f7d51d;text-shadow:1px 1px 0 #888;"
+            x-text="stats.avg_response_ms ? stats.avg_response_ms + 'ms' : '—'"></span>
+      <span class="stat-label">AVG RESPONSE</span>
     </div>
   </div>
 
   <!-- Chart -->
-  <div class="card p-5 mb-6">
-    <div class="section-header mb-4">
-      <span class="section-title">Ping History — Last 24h</span>
-    </div>
-    <canvas id="pingChart" height="75"></canvas>
+  <div class="nes-container" style="margin-bottom:20px;">
+    <p class="title" style="font-size:8px;margin-bottom:12px;">PING HISTORY — LAST 24H</p>
+    <canvas id="pingChart" height="80"></canvas>
   </div>
 
   <!-- Quick actions -->
-  <div class="flex gap-3 mb-4">
-    <button @click="triggerPing()" class="btn btn-primary">⚡ Run Ping Cycle Now</button>
-    <a href="/devices/new" class="btn btn-success">＋ Add Device</a>
+  <div style="display:flex;gap:12px;margin-bottom:16px;flex-wrap:wrap;">
+    <button @click="triggerPing()" class="nes-btn is-primary">► RUN PING NOW</button>
+    <a href="/devices/new" class="nes-btn is-success">+ ADD DEVICE</a>
   </div>
 
   <div x-show="message"
-       class="flex items-center gap-2 px-4 py-3 rounded-xl text-sm font-medium mb-4"
-       style="background:#eff6ff; border:1px solid #bfdbfe; color:#1d4ed8;"
+       style="font-size:7px;padding:10px;border:2px solid #209cee;background:#e8f4ff;color:#0060a0;margin-top:8px;"
        x-text="message"></div>
 </div>
 
 <script>
 function dashboard() {
   return {
-    stats: {},
-    message: '',
-    chart: null,
-    loading: true,
+    stats: {}, message: '', chart: null, loading: true,
     async load() {
       this.loading = true;
       const data = await apiFetch('/api/v1/dashboard/stats');
@@ -68,18 +63,46 @@ function dashboard() {
       const values = history.map(h => h.ms ?? 0);
       const ctx = document.getElementById('pingChart').getContext('2d');
       if (this.chart) this.chart.destroy();
+      const isDark = document.body.classList.contains('dark-mode');
       this.chart = new Chart(ctx, {
         type: 'line',
         data: {
           labels,
-          datasets: [{ label: 'Response ms', data: values, borderColor: '#3b82f6', tension: 0.3, pointRadius: 0, fill: true, backgroundColor: 'rgba(59,130,246,0.1)' }]
+          datasets: [{
+            label: 'Response ms',
+            data: values,
+            borderColor: '#92cc41',
+            borderWidth: 2,
+            tension: 0,
+            pointRadius: 3,
+            pointBackgroundColor: '#209cee',
+            fill: true,
+            backgroundColor: 'rgba(146,204,65,0.1)',
+            stepped: true
+          }]
         },
-        options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+        options: {
+          responsive: true,
+          plugins: {
+            legend: { display: false }
+          },
+          scales: {
+            y: {
+              beginAtZero: true,
+              grid: { color: isDark ? '#333' : '#ddd' },
+              ticks: { color: isDark ? '#adafbc' : '#666', font: { family: "'Press Start 2P'", size: 6 } }
+            },
+            x: {
+              grid: { color: isDark ? '#333' : '#ddd' },
+              ticks: { color: isDark ? '#adafbc' : '#666', font: { family: "'Press Start 2P'", size: 6 }, maxTicksLimit: 8 }
+            }
+          }
+        }
       });
     },
     async triggerPing() {
       const r = await apiFetch('/api/v1/scheduler/trigger', { method: 'POST' });
-      this.message = r?.message || 'Triggered';
+      this.message = r?.message || 'TRIGGERED!';
       await this.load();
       setTimeout(() => this.message = '', 3000);
     }

@@ -1,48 +1,46 @@
 {% extends "base.html" %}
 {% block title %}Import / Export — {{ app_name }}{% endblock %}
-{% block page_title %}Import / Export{% endblock %}
+{% block page_title %}[ IMPORT / EXPORT ]{% endblock %}
 {% block content %}
 <div x-data="importExport()" class="grid grid-cols-1 lg:grid-cols-2 gap-6">
 
   <!-- Import -->
-  <div class="card p-6">
-    <h2 class="section-title mb-1">Import Devices</h2>
-    <p class="text-xs text-gray-400 mb-5">Supported: CSV, XLSX, JSON, YAML, DOCX</p>
-    <form @submit.prevent="importFile()" class="space-y-4">
-      <div>
-        <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">File</label>
-        <div class="border-2 border-dashed rounded-xl p-4 text-center transition-colors"
-             style="border-color:#e2e8f0;"
-             onmouseover="this.style.borderColor='#3b82f6';this.style.background='#eff6ff'"
-             onmouseout="this.style.borderColor='#e2e8f0';this.style.background=''">
-          <input type="file" @change="file = $event.target.files[0]" accept=".csv,.xlsx,.json,.yaml,.yml,.docx"
-                 class="w-full text-xs text-gray-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer" />
-          <p class="text-xs text-gray-400 mt-2">or drag & drop</p>
-        </div>
+  <div class="nes-container with-title">
+    <p class="title" style="font-size:7px;">IMPORT DEVICES</p>
+    <p style="font-size:6px;color:#adafbc;margin-bottom:14px;">FORMATS: CSV · XLSX · JSON · YAML · DOCX</p>
+
+    <form @submit.prevent="importFile()" style="display:flex;flex-direction:column;gap:14px;">
+      <div style="border:4px dashed #adafbc;padding:16px;text-align:center;">
+        <input type="file" @change="file=$event.target.files[0]"
+               accept=".csv,.xlsx,.json,.yaml,.yml,.docx"
+               style="font-family:'Press Start 2P',cursive;font-size:6px;width:100%;cursor:pointer;" />
+        <p style="font-size:5px;color:#adafbc;margin-top:8px;">SELECT FILE TO UPLOAD</p>
       </div>
-      <label class="flex items-center gap-2.5 text-sm cursor-pointer">
-        <input type="checkbox" x-model="upsert" class="rounded w-4 h-4" />
-        <span class="font-medium">Upsert</span>
-        <span class="text-xs text-gray-400">(update existing by name/IP)</span>
+
+      <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:7px;">
+        <input type="checkbox" x-model="upsert" class="nes-checkbox" />
+        <span>UPSERT MODE</span>
       </label>
-      <button type="submit" :disabled="!file" class="btn btn-primary w-full justify-center" :class="!file ? 'opacity-50 cursor-not-allowed' : ''">
-        ⬆ Upload &amp; Import
+      <p style="font-size:5px;color:#adafbc;margin-top:-8px;">UPDATE EXISTING BY NAME/IP</p>
+
+      <button type="submit" :disabled="!file" class="nes-btn is-primary"
+              :class="!file ? 'is-disabled' : ''">
+        ↑ UPLOAD &amp; IMPORT
       </button>
     </form>
 
     <template x-if="importResult">
-      <div class="mt-4 rounded-xl p-4 space-y-2 text-sm" style="background:#f8fafc;border:1px solid #e2e8f0;">
-        <div class="flex items-center gap-2 font-semibold text-green-600">
-          <span>✓</span><span x-text="`Imported: ${importResult.imported}`"></span>
-        </div>
-        <div class="flex items-center gap-2 text-amber-600" x-show="importResult.skipped">
-          <span>⚠</span><span x-text="`Skipped: ${importResult.skipped}`"></span>
-        </div>
+      <div style="margin-top:16px;border:4px solid #212529;padding:12px;">
+        <div style="font-size:6px;color:#4a8a00;margin-bottom:6px;"
+             x-text="'✓ IMPORTED: '+importResult.imported"></div>
+        <div style="font-size:6px;color:#8a6a00;margin-bottom:6px;" x-show="importResult.skipped"
+             x-text="'⚠ SKIPPED: '+importResult.skipped"></div>
         <template x-if="importResult.errors?.length">
           <div>
-            <div class="font-semibold text-red-500 mt-2 mb-1">Errors:</div>
+            <div style="font-size:6px;color:#e76e55;margin-bottom:4px;">ERRORS:</div>
             <template x-for="e in importResult.errors" :key="e.row">
-              <div class="text-red-400 text-xs font-mono" x-text="`Row ${e.row}: ${e.reason}`"></div>
+              <div style="font-size:5px;color:#e76e55;font-family:'Press Start 2P',cursive;"
+                   x-text="'ROW '+e.row+': '+e.reason"></div>
             </template>
           </div>
         </template>
@@ -51,51 +49,43 @@
   </div>
 
   <!-- Export -->
-  <div class="card p-6">
-    <h2 class="section-title mb-1">Export Devices</h2>
-    <p class="text-xs text-gray-400 mb-5">Download all devices with current status.</p>
+  <div class="nes-container with-title">
+    <p class="title" style="font-size:7px;">EXPORT DEVICES</p>
+    <p style="font-size:6px;color:#adafbc;margin-bottom:16px;">DOWNLOAD ALL DEVICES WITH STATUS</p>
 
-    <div class="grid grid-cols-2 gap-3 mb-4">
+    <div class="grid grid-cols-2 gap-3" style="margin-bottom:16px;">
       <button @click="exportFile('csv')" :disabled="exporting"
-              class="flex flex-col items-center justify-center gap-2 rounded-xl p-5 border-2 border-dashed transition-all text-sm font-semibold disabled:opacity-50"
-              style="border-color:#e2e8f0;"
-              onmouseover="this.style.borderColor='#3b82f6';this.style.background='#eff6ff';this.style.color='#1d4ed8'"
-              onmouseout="this.style.borderColor='#e2e8f0';this.style.background='';this.style.color=''">
-        <span class="text-2xl">📄</span>CSV
+              class="nes-btn" style="display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 8px !important;">
+        <span style="font-size:20px;">📄</span>
+        <span style="font-size:6px;">CSV</span>
       </button>
       <button @click="exportFile('xlsx')" :disabled="exporting"
-              class="flex flex-col items-center justify-center gap-2 rounded-xl p-5 border-2 border-dashed transition-all text-sm font-semibold disabled:opacity-50"
-              style="border-color:#e2e8f0;"
-              onmouseover="this.style.borderColor='#22c55e';this.style.background='#f0fdf4';this.style.color='#15803d'"
-              onmouseout="this.style.borderColor='#e2e8f0';this.style.background='';this.style.color=''">
-        <span class="text-2xl">📊</span>Excel
+              class="nes-btn is-success" style="display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 8px !important;">
+        <span style="font-size:20px;">📊</span>
+        <span style="font-size:6px;">EXCEL</span>
       </button>
       <button @click="exportFile('json')" :disabled="exporting"
-              class="flex flex-col items-center justify-center gap-2 rounded-xl p-5 border-2 border-dashed transition-all text-sm font-semibold disabled:opacity-50"
-              style="border-color:#e2e8f0;"
-              onmouseover="this.style.borderColor='#f59e0b';this.style.background='#fffbeb';this.style.color='#b45309'"
-              onmouseout="this.style.borderColor='#e2e8f0';this.style.background='';this.style.color=''">
-        <span class="text-2xl">📋</span>JSON
+              class="nes-btn is-warning" style="display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 8px !important;">
+        <span style="font-size:20px;">📋</span>
+        <span style="font-size:6px;">JSON</span>
       </button>
       <button @click="exportFile('yaml')" :disabled="exporting"
-              class="flex flex-col items-center justify-center gap-2 rounded-xl p-5 border-2 border-dashed transition-all text-sm font-semibold disabled:opacity-50"
-              style="border-color:#e2e8f0;"
-              onmouseover="this.style.borderColor='#a855f7';this.style.background='#faf5ff';this.style.color='#7e22ce'"
-              onmouseout="this.style.borderColor='#e2e8f0';this.style.background='';this.style.color=''">
-        <span class="text-2xl">📝</span>YAML
+              class="nes-btn is-primary" style="display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 8px !important;">
+        <span style="font-size:20px;">📝</span>
+        <span style="font-size:6px;">YAML</span>
       </button>
     </div>
 
-    <div x-show="exporting" class="flex items-center gap-2 text-sm text-blue-500 animate-pulse mb-4">
-      <span class="animate-spin inline-block">⏳</span> Preparing download…
-    </div>
+    <div x-show="exporting"
+         style="font-size:6px;color:#209cee;padding:8px;border:2px solid #209cee;margin-bottom:12px;"
+         class="blink">⏳ PREPARING DOWNLOAD...</div>
 
     <!-- CSV example -->
-    <div>
-      <p class="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Example CSV Format</p>
-      <pre class="text-xs rounded-xl p-3 overflow-x-auto" style="background:#f8fafc;border:1px solid #e2e8f0;font-family:ui-monospace,monospace;">name,ip,model,device_type,location,notes
-Router-01,192.168.1.1,Cisco ISR,router,Server Room,Core router
-Switch-01,192.168.1.2,HP ProCurve,switch,Floor 1,Access switch</pre>
+    <div style="border-top:4px solid #ddd;padding-top:14px;">
+      <p style="font-size:6px;margin-bottom:8px;color:#666;">EXAMPLE CSV FORMAT:</p>
+      <pre style="font-family:'Press Start 2P',cursive;font-size:5px;background:#212529;color:#92cc41;padding:10px;overflow-x:auto;border:3px solid #000;line-height:2;">name,ip,device_type,location
+Router-01,192.168.1.1,router,Server Room
+Switch-01,192.168.1.2,switch,Floor 1</pre>
     </div>
   </div>
 </div>
@@ -110,14 +100,12 @@ function importExport() {
       const formData = new FormData();
       formData.append('file', this.file);
       const token = getToken();
-      const res = await fetch(`/api/v1/import?upsert=${this.upsert}`, {
+      const res = await fetch('/api/v1/import?upsert='+this.upsert, {
         method: 'POST',
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        headers: token ? { Authorization: 'Bearer '+token } : {},
         body: formData,
       });
-      if (res.status === 401 || res.status === 403) {
-        alert('Permission denied — admin required for import.'); return;
-      }
+      if (res.status === 401 || res.status === 403) { alert('PERMISSION DENIED — ADMIN REQUIRED'); return; }
       const data = await res.json();
       this.importResult = data.data;
     },
@@ -126,19 +114,15 @@ function importExport() {
       this.exporting = true;
       const token = getToken();
       try {
-        const res = await fetch(`/api/v1/export?format=${format}`, {
-          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        const res = await fetch('/api/v1/export?format='+format, {
+          headers: token ? { Authorization: 'Bearer '+token } : {},
         });
-        if (!res.ok) { alert('Export failed: ' + res.status); return; }
+        if (!res.ok) { alert('EXPORT FAILED: '+res.status); return; }
         const blob = await res.blob();
-        const ext = format === 'xlsx' ? 'xlsx' : format;
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
-        a.href = url;
-        a.download = `devices.${ext}`;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
+        a.href = url; a.download = 'devices.'+format;
+        document.body.appendChild(a); a.click(); a.remove();
         URL.revokeObjectURL(url);
       } finally {
         this.exporting = false;

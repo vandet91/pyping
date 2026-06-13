@@ -1,63 +1,61 @@
 {% extends "base.html" %}
 {% block title %}Settings — {{ app_name }}{% endblock %}
-{% block page_title %}Settings{% endblock %}
+{% block page_title %}[ SETTINGS ]{% endblock %}
 {% block content %}
-<div x-data="settingsPage()" x-init="load()">
+<div x-data="settingsPage()" x-init="load()" style="max-width:700px;">
 
-  <div class="max-w-2xl space-y-5">
-
-    <!-- App Settings -->
-    <div class="card p-6">
-      <h2 class="section-title mb-4">App Settings</h2>
-      <div class="space-y-3">
-        <template x-if="loading">
-          <template x-for="i in 6" :key="i">
-            <div class="flex items-center gap-4">
-              <div class="skeleton h-4 w-44 rounded"></div>
-              <div class="skeleton h-8 flex-1 rounded"></div>
-              <div class="skeleton h-8 w-16 rounded"></div>
-            </div>
-          </template>
-        </template>
-        <template x-for="s in settings" :key="s.key">
-          <div class="flex items-center gap-3 py-1" style="border-bottom:1px solid #f1f5f9;">
-            <div class="w-52 shrink-0">
-              <div class="text-xs font-bold text-gray-700 dark:text-gray-200 font-mono" x-text="s.key"></div>
-              <div class="text-xs text-gray-400 mt-0.5" x-text="s.description"></div>
-            </div>
-            <input x-model="s.value" type="text" class="form-input flex-1 py-1.5" />
-            <button @click="saveSetting(s)" class="btn btn-primary btn-sm shrink-0">Save</button>
+  <!-- App Settings -->
+  <div class="nes-container with-title" style="margin-bottom:20px;">
+    <p class="title" style="font-size:7px;">APP CONFIG</p>
+    <div style="display:flex;flex-direction:column;gap:0;">
+      <template x-if="loading">
+        <template x-for="i in 6" :key="i">
+          <div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:2px dashed #ddd;">
+            <div class="skeleton" style="height:10px;width:180px;"></div>
+            <div class="skeleton" style="height:28px;flex:1;"></div>
+            <div class="skeleton" style="height:28px;width:60px;"></div>
           </div>
         </template>
-      </div>
-    </div>
-
-    <!-- Scheduler -->
-    <div class="card p-6">
-      <h2 class="section-title mb-3">Scheduler</h2>
-      <div class="flex gap-2 flex-wrap">
-        <button @click="pauseScheduler()" class="btn" style="background:#fef9c3;color:#a16207;border:1px solid #fde68a;">⏸ Pause</button>
-        <button @click="resumeScheduler()" class="btn btn-success">▶ Resume</button>
-        <button @click="triggerNow()" class="btn btn-primary">⚡ Trigger Now</button>
-      </div>
-    </div>
-
-    <!-- Test Connections -->
-    <div class="card p-6">
-      <h2 class="section-title mb-3">Test Connections</h2>
-      <div class="flex flex-wrap gap-3 items-center">
-        <button @click="testSmtp()" class="btn btn-secondary">📧 Test SMTP</button>
-        <div class="flex gap-2 items-center">
-          <input x-model="testChatId" type="text" placeholder="Telegram Chat ID" class="form-input w-44" />
-          <button @click="testTelegram()" class="btn btn-primary">✈ Test Telegram</button>
+      </template>
+      <template x-for="(s, idx) in settings" :key="s.key">
+        <div style="display:flex;align-items:center;gap:10px;padding:10px 0;"
+             :style="idx < settings.length-1 ? 'border-bottom:2px dashed #ddd;' : ''">
+          <div style="width:200px;flex-shrink:0;">
+            <div style="font-size:6px;color:#209cee;font-family:'Press Start 2P',cursive;" x-text="s.key"></div>
+            <div style="font-size:5px;color:#adafbc;margin-top:3px;" x-text="s.description"></div>
+          </div>
+          <input x-model="s.value" type="text" class="nes-input" style="flex:1;" />
+          <button @click="saveSetting(s)" class="nes-btn is-primary btn-sm">SAVE</button>
         </div>
-      </div>
+      </template>
     </div>
-
   </div>
 
-  <div x-show="toast" class="fixed bottom-5 right-5 bg-gray-900 text-white px-4 py-3 rounded-xl shadow-2xl text-sm font-medium"
-       style="z-index:9999;" x-text="toast"></div>
+  <!-- Scheduler -->
+  <div class="nes-container with-title" style="margin-bottom:20px;">
+    <p class="title" style="font-size:7px;">SCHEDULER</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+      <button @click="pauseScheduler()"  class="nes-btn is-warning">⏸ PAUSE</button>
+      <button @click="resumeScheduler()" class="nes-btn is-success">► RESUME</button>
+      <button @click="triggerNow()"      class="nes-btn is-primary">⚡ TRIGGER</button>
+    </div>
+  </div>
+
+  <!-- Test Connections -->
+  <div class="nes-container with-title" style="margin-bottom:20px;">
+    <p class="title" style="font-size:7px;">TEST CONNECTIONS</p>
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+      <button @click="testSmtp()" class="nes-btn">📧 TEST SMTP</button>
+      <input x-model="testChatId" type="text" placeholder="TELEGRAM CHAT ID"
+             class="nes-input" style="width:180px;" />
+      <button @click="testTelegram()" class="nes-btn is-primary">✈ TEST TG</button>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div x-show="toast"
+       style="position:fixed;bottom:20px;right:20px;z-index:99999;padding:10px 14px;font-family:'Press Start 2P',cursive;font-size:7px;background:#212529;color:#92cc41;border:4px solid #92cc41;box-shadow:6px 6px 0 #000;"
+       x-text="toast"></div>
 </div>
 
 <script>
@@ -71,23 +69,23 @@ function settingsPage() {
       this.loading = false;
     },
     async saveSetting(s) {
-      await apiFetch(`/api/v1/settings/${s.key}`, { method: 'PUT', body: JSON.stringify({ value: s.value }) });
-      this.showToast(`Saved: ${s.key}`);
+      await apiFetch('/api/v1/settings/'+s.key, { method:'PUT', body:JSON.stringify({value:s.value}) });
+      this.showToast('SAVED: '+s.key);
     },
-    async pauseScheduler() { await apiFetch('/api/v1/scheduler/pause', { method: 'POST' }); this.showToast('Scheduler paused'); },
-    async resumeScheduler() { await apiFetch('/api/v1/scheduler/resume', { method: 'POST' }); this.showToast('Scheduler resumed'); },
-    async triggerNow() { await apiFetch('/api/v1/scheduler/trigger', { method: 'POST' }); this.showToast('Ping cycle triggered'); },
+    async pauseScheduler()  { await apiFetch('/api/v1/scheduler/pause',   {method:'POST'}); this.showToast('SCHEDULER PAUSED'); },
+    async resumeScheduler() { await apiFetch('/api/v1/scheduler/resume',  {method:'POST'}); this.showToast('SCHEDULER RUNNING'); },
+    async triggerNow()      { await apiFetch('/api/v1/scheduler/trigger', {method:'POST'}); this.showToast('PING TRIGGERED!'); },
     async testSmtp() {
-      const r = await fetch('/api/v1/settings/test-smtp', { method: 'POST', headers: { Authorization: `Bearer ${getToken()}` } });
+      const r = await fetch('/api/v1/settings/test-smtp', {method:'POST', headers:{Authorization:'Bearer '+getToken()}});
       const d = await r.json();
-      this.showToast(d.success ? 'SMTP OK' : 'SMTP failed: ' + d.message);
+      this.showToast(d.success ? 'SMTP OK!' : 'SMTP FAIL: '+d.message);
     },
     async testTelegram() {
-      const r = await fetch(`/api/v1/settings/test-telegram?chat_id=${this.testChatId}`, { method: 'POST', headers: { Authorization: `Bearer ${getToken()}` } });
+      const r = await fetch('/api/v1/settings/test-telegram?chat_id='+this.testChatId, {method:'POST', headers:{Authorization:'Bearer '+getToken()}});
       const d = await r.json();
-      this.showToast(d.success ? 'Telegram OK' : 'Telegram failed: ' + d.message);
+      this.showToast(d.success ? 'TELEGRAM OK!' : 'TG FAIL: '+d.message);
     },
-    showToast(msg) { this.toast = msg; setTimeout(() => this.toast = '', 3000); },
+    showToast(msg) { this.toast=msg; setTimeout(()=>this.toast='', 3000); },
   };
 }
 </script>
