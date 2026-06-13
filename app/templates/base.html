@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en"
   x-data="{
     darkMode: localStorage.getItem('darkMode') === 'true',
@@ -163,16 +163,16 @@
       flex: 1; overflow: hidden;
     }
     .sidebar-logo-title {
-      font-size: 7px; font-weight: normal;
+      font-size: 13px; font-weight: normal;
       color: #92cc41; white-space: nowrap;
       text-shadow: 2px 2px #000;
     }
     .sidebar-logo-sub {
-      font-size: 5px; color: #adafbc; margin-top: 4px;
+      font-size: 11px; color: #adafbc; margin-top: 4px;
     }
 
     .nav-section-label {
-      font-size: 5px;
+      font-size: 11px;
       color: #adafbc;
       padding: 14px 12px 4px;
       text-transform: uppercase;
@@ -183,7 +183,7 @@
     .nav-item {
       display: flex; align-items: center; gap: 10px;
       padding: 10px 12px;
-      font-size: 7px;
+      font-size: 13px;
       color: rgba(255,255,255,0.65);
       text-decoration: none;
       cursor: pointer;
@@ -205,7 +205,7 @@
     }
     .nav-item.active::before {
       content: '►';
-      font-size: 7px;
+      font-size: 13px;
       color: #92cc41;
       flex-shrink: 0;
       margin-right: -2px;
@@ -219,7 +219,7 @@
       content: attr(data-label);
       position: absolute; left: 68px; top: 50%; transform: translateY(-50%);
       background: #212529; color: #92cc41;
-      padding: 6px 10px; font-size: 7px;
+      padding: 6px 10px; font-size: 13px;
       white-space: nowrap; z-index: 9999;
       box-shadow: 4px 4px 0 #000;
       border: 2px solid #92cc41;
@@ -252,7 +252,7 @@
       box-shadow: 0 4px 0 #000;
     }
     #topbar h1 {
-      font-size: 9px;
+      font-size: 15px;
       color: #209cee;
       text-shadow: 2px 2px #000;
       margin: 0;
@@ -261,7 +261,7 @@
 
     .topbar-chip {
       display: inline-flex; align-items: center; gap: 6px;
-      font-size: 6px; padding: 4px 8px;
+      font-size: 12px; padding: 4px 8px;
       border: 2px solid #adafbc;
       background: #f0f0f0;
       color: #555;
@@ -313,7 +313,7 @@
       box-shadow: none;
     }
     #footer span {
-      font-size: 6px;
+      font-size: 12px;
       color: #adafbc;
     }
 
@@ -356,7 +356,7 @@
       display: block;
     }
     .stat-box .stat-label {
-      font-size: 6px;
+      font-size: 12px;
       color: #666;
       display: block;
     }
@@ -383,14 +383,14 @@
     .retro-table {
       width: 100%;
       border-collapse: collapse;
-      font-size: 7px;
+      font-size: 13px;
     }
     .retro-table thead th {
       background: #212529;
       color: #92cc41;
       padding: 10px 12px;
       text-align: left;
-      font-size: 6px;
+      font-size: 12px;
       letter-spacing: 0.08em;
       border-right: 2px solid #555;
       white-space: nowrap;
@@ -421,7 +421,7 @@
     ══════════════════════════════════════ */
     .retro-badge {
       display: inline-flex; align-items: center; gap: 5px;
-      font-size: 6px; padding: 3px 7px;
+      font-size: 12px; padding: 3px 7px;
       border: 2px solid currentColor;
       background: #fff;
       white-space: nowrap;
@@ -454,15 +454,15 @@
        BUTTONS (use .nes-btn from NES.css)
        Add sizing helpers
     ══════════════════════════════════════ */
-    .nes-btn { font-size: 7px !important; padding: 8px 14px !important; cursor: pointer; }
-    .nes-btn.btn-sm { font-size: 6px !important; padding: 4px 8px !important; }
-    .nes-btn.btn-xs { font-size: 5px !important; padding: 3px 6px !important; }
+    .nes-btn { font-size: 13px !important; padding: 8px 14px !important; cursor: pointer; }
+    .nes-btn.btn-sm { font-size: 12px !important; padding: 4px 8px !important; }
+    .nes-btn.btn-xs { font-size: 11px !important; padding: 3px 6px !important; }
 
     /* ══════════════════════════════════════
        FORM INPUTS
     ══════════════════════════════════════ */
     .nes-input, .nes-select select, .nes-textarea {
-      font-size: 7px !important;
+      font-size: 13px !important;
       padding: 6px 8px !important;
     }
     /* Toolbar row */
@@ -484,7 +484,7 @@
        IP CHIP
     ══════════════════════════════════════ */
     .ip-chip {
-      font-size: 6px;
+      font-size: 12px;
       background: #212529;
       color: #92cc41;
       padding: 2px 6px;
@@ -524,7 +524,7 @@
     .retro-page-btn {
       display: inline-flex; align-items: center; justify-content: center;
       min-width: 32px; height: 28px; padding: 0 8px;
-      font-size: 6px; cursor: pointer;
+      font-size: 12px; cursor: pointer;
       border: 2px solid #212529;
       background: #fff; color: #212529;
     }
@@ -596,7 +596,7 @@
       text-align: center; padding: 40px 20px; color: #adafbc;
     }
     .retro-empty-icon { font-size: 32px; display: block; margin-bottom: 12px; }
-    .retro-empty-text { font-size: 7px; }
+    .retro-empty-text { font-size: 13px; }
 
     /* ══════════════════════════════════════
        MODALS
@@ -621,7 +621,7 @@
       color: #fff;
     }
     .retro-modal h3 {
-      font-size: 10px;
+      font-size: 17px;
       color: #209cee;
       margin: 0 0 16px;
       padding-bottom: 12px;
@@ -634,7 +634,7 @@
 
     /* form labels */
     .retro-label {
-      display: block; font-size: 6px;
+      display: block; font-size: 12px;
       color: #666; margin-bottom: 6px;
       text-transform: uppercase; letter-spacing: 0.1em;
     }
@@ -649,7 +649,7 @@
 
     /* Section header */
     .retro-section-title {
-      font-size: 9px;
+      font-size: 15px;
       color: #209cee;
       margin: 0 0 14px;
       padding-bottom: 10px;
@@ -705,14 +705,14 @@
     </div>
     <button x-show="sidebarOpen"
       @click="sidebarOpen = false; document.documentElement.setAttribute('data-sidebar', 'closed')"
-      style="background:none;border:none;color:#adafbc;cursor:pointer;font-family:'Segoe UI',Arial,sans-serif;font-size:7px;padding:4px;"
+      style="background:none;border:none;color:#adafbc;cursor:pointer;font-family:'Segoe UI',Arial,sans-serif;font-size:13px;padding:4px;"
       title="Collapse">◄</button>
   </div>
 
   <!-- Expand button when collapsed -->
   <button x-show="!sidebarOpen"
     @click="sidebarOpen = true; document.documentElement.setAttribute('data-sidebar', 'open')"
-    style="margin:10px auto;display:flex;align-items:center;justify-content:center;width:36px;height:28px;background:none;border:2px solid #adafbc;color:#adafbc;cursor:pointer;font-family:'Segoe UI',Arial,sans-serif;font-size:7px;"
+    style="margin:10px auto;display:flex;align-items:center;justify-content:center;width:36px;height:28px;background:none;border:2px solid #adafbc;color:#adafbc;cursor:pointer;font-family:'Segoe UI',Arial,sans-serif;font-size:13px;"
     title="Expand">►</button>
 
   <!-- Navigation -->
@@ -785,8 +785,8 @@
             class="nav-item w-full" x-show="userEmail">
       <span class="nav-icon">♟</span>
       <div class="nav-label" style="overflow:hidden;">
-        <div style="font-size:6px;color:#fff;overflow:hidden;text-overflow:ellipsis;max-width:130px;" x-text="userEmail"></div>
-        <div style="font-size:5px;color:#92cc41;margin-top:3px;text-transform:uppercase;" x-text="userRole"></div>
+        <div style="font-size:12px;color:#fff;overflow:hidden;text-overflow:ellipsis;max-width:130px;" x-text="userEmail"></div>
+        <div style="font-size:24px;color:#92cc41;margin-top:3px;text-transform:uppercase;" x-text="userRole"></div>
       </div>
     </button>
 
@@ -949,10 +949,10 @@
 
     <!-- Avatar row -->
     <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;padding-bottom:12px;border-bottom:2px dashed #adafbc;">
-      <div style="width:40px;height:40px;background:#209cee;display:flex;align-items:center;justify-content:center;font-size:18px;border:3px solid #000;box-shadow:3px 3px 0 #000;color:#fff;font-family:'Segoe UI',Arial,sans-serif;"
+      <div style="width:40px;height:40px;background:#209cee;display:flex;align-items:center;justify-content:center;font-size:24px;border:3px solid #000;box-shadow:3px 3px 0 #000;color:#fff;font-family:'Segoe UI',Arial,sans-serif;"
            x-text="userEmail ? userEmail[0].toUpperCase() : '?'"></div>
       <div>
-        <div style="font-size:7px;margin-bottom:4px;" x-text="userEmail"></div>
+        <div style="font-size:13px;margin-bottom:4px;" x-text="userEmail"></div>
         <span class="retro-badge" :class="userRole==='admin' ? 'badge-blue' : 'badge-gray'"
               x-text="userRole==='admin' ? '★ ADMIN' : '○ VIEWER'"></span>
       </div>
@@ -981,10 +981,10 @@
       </div>
 
       <div x-show="profileError"
-           style="font-size:6px;color:#e76e55;padding:8px;border:2px solid #e76e55;background:#fff0f0;"
+           style="font-size:12px;color:#e76e55;padding:8px;border:2px solid #e76e55;background:#fff0f0;"
            x-text="profileError"></div>
       <div x-show="profileSuccess"
-           style="font-size:6px;color:#4a8a00;padding:8px;border:2px solid #92cc41;background:#f0ffe0;"
+           style="font-size:12px;color:#4a8a00;padding:8px;border:2px solid #92cc41;background:#f0ffe0;"
            x-text="profileSuccess"></div>
 
       <div style="display:flex;gap:10px;margin-top:4px;">

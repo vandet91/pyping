@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+﻿{% extends "base.html" %}
 {% block title %}Alerts — {{ app_name }}{% endblock %}
 {% block page_title %}[ ALERT RULES ]{% endblock %}
 {% block content %}
@@ -37,12 +37,12 @@
         </template>
         <template x-for="r in rules" :key="r.id">
           <tr>
-            <td style="font-size:6px;color:#adafbc;" x-text="r.id"></td>
-            <td><span class="retro-badge badge-blue" style="font-size:5px;"
+            <td style="font-size:12px;color:#adafbc;" x-text="r.id"></td>
+            <td><span class="retro-badge badge-blue" style="font-size:24px;"
                       x-text="r.device_id ? 'DEV#'+r.device_id : 'ALL'"></span></td>
-            <td><span class="retro-badge badge-purple" style="font-size:5px;" x-text="r.trigger"></span></td>
-            <td><span class="retro-badge badge-gray" style="font-size:5px;" x-text="r.channel"></span></td>
-            <td style="font-size:6px;" x-text="r.cooldown_minutes+'min'"></td>
+            <td><span class="retro-badge badge-purple" style="font-size:24px;" x-text="r.trigger"></span></td>
+            <td><span class="retro-badge badge-gray" style="font-size:24px;" x-text="r.channel"></span></td>
+            <td style="font-size:12px;" x-text="r.cooldown_minutes+'min'"></td>
             <td>
               <span class="retro-badge" :class="r.is_active?'badge-online':'badge-gray'"
                     x-text="r.is_active?'● ON':'○ OFF'"></span>
@@ -108,7 +108,7 @@
           <label class="retro-label">Telegram Chat IDs (comma-separated)</label>
           <input x-model="form.telegram_chat_ids" type="text" class="nes-input" style="width:100%;" />
         </div>
-        <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:7px;">
+        <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:13px;">
           <input type="checkbox" x-model="form.is_active" class="nes-checkbox" />
           <span>ACTIVE</span>
         </label>

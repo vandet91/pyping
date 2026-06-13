@@ -9,7 +9,7 @@
     <input x-model="search" @input.debounce.400ms="load()" type="text"
            placeholder="SEARCH NAME / IP..." class="nes-input" style="width:180px;" />
     <div class="nes-select" style="width:140px;">
-      <select x-model="filterStatus" @change="load()" style="font-size:6px;width:100%;">
+      <select x-model="filterStatus" @change="load()" style="font-size:12px;width:100%;">
         <option value="">ALL STATUS</option>
         <option value="online">■ ONLINE</option>
         <option value="offline">■ OFFLINE</option>
@@ -17,7 +17,7 @@
       </select>
     </div>
     <div class="nes-select" style="width:140px;">
-      <select x-model="filterType" @change="load()" style="font-size:6px;width:100%;">
+      <select x-model="filterType" @change="load()" style="font-size:12px;width:100%;">
         <option value="">ALL TYPES</option>
         <optgroup label="Network"><option>router</option><option>switch</option><option>access_point</option><option>firewall</option><option>load_balancer</option><option>modem</option><option>vpn_gateway</option><option>wireless_controller</option></optgroup>
         <optgroup label="Servers"><option>server</option><option>web_server</option><option>database_server</option><option>mail_server</option><option>dns_server</option><option>file_server</option><option>hypervisor</option></optgroup>
@@ -71,18 +71,18 @@
         <template x-for="d in devices" :key="d.id">
           <tr>
             <td><input type="checkbox" :value="d.id" x-model="selected" /></td>
-            <td style="color:#adafbc;font-size:6px;" x-text="d.no"></td>
+            <td style="color:#adafbc;font-size:12px;" x-text="d.no"></td>
             <td>
               <a :href="'/devices/' + d.id"
-                 style="color:#209cee;text-decoration:none;font-size:7px;"
+                 style="color:#209cee;text-decoration:none;font-size:13px;"
                  x-text="d.name"></a>
             </td>
             <td><span class="ip-chip" x-text="d.ip"></span></td>
             <td>
-              <span class="retro-badge badge-blue" style="font-size:5px;"
+              <span class="retro-badge badge-blue" style="font-size:24px;"
                     x-text="d.device_type"></span>
             </td>
-            <td style="font-size:6px;color:#666;" x-text="d.location || '—'"></td>
+            <td style="font-size:12px;color:#666;" x-text="d.location || '—'"></td>
             <td>
               <span class="retro-badge"
                 :class="d.status==='online' ? 'badge-online' : d.status==='offline' ? 'badge-offline' : 'badge-gray'">
@@ -91,8 +91,8 @@
                 <span x-text="(d.status||'unknown').toUpperCase()"></span>
               </span>
             </td>
-            <td style="font-size:6px;color:#555;" x-text="d.last_response_ms ? d.last_response_ms.toFixed(1)+'ms' : '—'"></td>
-            <td style="font-size:6px;color:#adafbc;" x-text="d.last_seen ? formatDate(d.last_seen) : '—'"></td>
+            <td style="font-size:12px;color:#555;" x-text="d.last_response_ms ? d.last_response_ms.toFixed(1)+'ms' : '—'"></td>
+            <td style="font-size:12px;color:#adafbc;" x-text="d.last_seen ? formatDate(d.last_seen) : '—'"></td>
             <td>
               <div style="display:flex;gap:4px;flex-wrap:wrap;">
                 <button @click="pingDevice(d)" class="nes-btn is-primary btn-xs">PING</button>
@@ -109,11 +109,11 @@
   <!-- Footer row -->
   <div style="display:flex;align-items:center;justify-content:space-between;margin-top:14px;flex-wrap:wrap;gap:10px;">
     <div style="display:flex;align-items:center;gap:8px;">
-      <span x-show="selected.length === 0" style="font-size:6px;color:#adafbc;"
+      <span x-show="selected.length === 0" style="font-size:12px;color:#adafbc;"
             x-text="(pagination.total ?? 0) + ' DEVICES'"></span>
       <template x-if="selected.length > 0">
         <div style="display:flex;align-items:center;gap:8px;">
-          <span style="font-size:6px;" x-text="selected.length + ' SELECTED'"></span>
+          <span style="font-size:12px;" x-text="selected.length + ' SELECTED'"></span>
           <button @click="pingSelected()" class="nes-btn is-primary btn-xs">PING ALL</button>
           <button @click="deleteSelected()" class="nes-btn is-error btn-xs">DELETE</button>
         </div>
@@ -121,14 +121,14 @@
     </div>
     <div style="display:flex;align-items:center;gap:6px;">
       <button @click="prevPage()" :disabled="page<=1" class="retro-page-btn">◄</button>
-      <span style="font-size:6px;padding:0 8px;" x-text="page+' / '+(pagination.total_pages||1)"></span>
+      <span style="font-size:12px;padding:0 8px;" x-text="page+' / '+(pagination.total_pages||1)"></span>
       <button @click="nextPage()" :disabled="page>=pagination.total_pages" class="retro-page-btn">►</button>
     </div>
   </div>
 
   <!-- Toast -->
   <div x-show="toast" x-cloak
-       style="position:fixed;bottom:20px;right:20px;z-index:99999;padding:10px 14px;font-family:'Segoe UI',Arial,sans-serif;font-size:7px;background:#209cee;color:#fff;border:4px solid #000;box-shadow:6px 6px 0 #000;"
+       style="position:fixed;bottom:20px;right:20px;z-index:99999;padding:10px 14px;font-family:'Segoe UI',Arial,sans-serif;font-size:13px;background:#209cee;color:#fff;border:4px solid #000;box-shadow:6px 6px 0 #000;"
        x-text="toast"></div>
 </div>
 

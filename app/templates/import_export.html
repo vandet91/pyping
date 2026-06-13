@@ -6,22 +6,22 @@
 
   <!-- Import -->
   <div class="nes-container with-title">
-    <p class="title" style="font-size:7px;">IMPORT DEVICES</p>
-    <p style="font-size:6px;color:#adafbc;margin-bottom:14px;">FORMATS: CSV · XLSX · JSON · YAML · DOCX</p>
+    <p class="title" style="font-size:13px;">IMPORT DEVICES</p>
+    <p style="font-size:12px;color:#adafbc;margin-bottom:14px;">FORMATS: CSV · XLSX · JSON · YAML · DOCX</p>
 
     <form @submit.prevent="importFile()" style="display:flex;flex-direction:column;gap:14px;">
       <div style="border:4px dashed #adafbc;padding:16px;text-align:center;">
         <input type="file" @change="file=$event.target.files[0]"
                accept=".csv,.xlsx,.json,.yaml,.yml,.docx"
-               style="font-family:'Segoe UI',Arial,sans-serif;font-size:6px;width:100%;cursor:pointer;" />
-        <p style="font-size:5px;color:#adafbc;margin-top:8px;">SELECT FILE TO UPLOAD</p>
+               style="font-family:'Segoe UI',Arial,sans-serif;font-size:12px;width:100%;cursor:pointer;" />
+        <p style="font-size:24px;color:#adafbc;margin-top:8px;">SELECT FILE TO UPLOAD</p>
       </div>
 
-      <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:7px;">
+      <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:13px;">
         <input type="checkbox" x-model="upsert" class="nes-checkbox" />
         <span>UPSERT MODE</span>
       </label>
-      <p style="font-size:5px;color:#adafbc;margin-top:-8px;">UPDATE EXISTING BY NAME/IP</p>
+      <p style="font-size:24px;color:#adafbc;margin-top:-8px;">UPDATE EXISTING BY NAME/IP</p>
 
       <button type="submit" :disabled="!file" class="nes-btn is-primary"
               :class="!file ? 'is-disabled' : ''">
@@ -31,15 +31,15 @@
 
     <template x-if="importResult">
       <div style="margin-top:16px;border:4px solid #212529;padding:12px;">
-        <div style="font-size:6px;color:#4a8a00;margin-bottom:6px;"
+        <div style="font-size:12px;color:#4a8a00;margin-bottom:6px;"
              x-text="'✓ IMPORTED: '+importResult.imported"></div>
-        <div style="font-size:6px;color:#8a6a00;margin-bottom:6px;" x-show="importResult.skipped"
+        <div style="font-size:12px;color:#8a6a00;margin-bottom:6px;" x-show="importResult.skipped"
              x-text="'⚠ SKIPPED: '+importResult.skipped"></div>
         <template x-if="importResult.errors?.length">
           <div>
-            <div style="font-size:6px;color:#e76e55;margin-bottom:4px;">ERRORS:</div>
+            <div style="font-size:12px;color:#e76e55;margin-bottom:4px;">ERRORS:</div>
             <template x-for="e in importResult.errors" :key="e.row">
-              <div style="font-size:5px;color:#e76e55;font-family:'Segoe UI',Arial,sans-serif;"
+              <div style="font-size:24px;color:#e76e55;font-family:'Segoe UI',Arial,sans-serif;"
                    x-text="'ROW '+e.row+': '+e.reason"></div>
             </template>
           </div>
@@ -50,40 +50,40 @@
 
   <!-- Export -->
   <div class="nes-container with-title">
-    <p class="title" style="font-size:7px;">EXPORT DEVICES</p>
-    <p style="font-size:6px;color:#adafbc;margin-bottom:16px;">DOWNLOAD ALL DEVICES WITH STATUS</p>
+    <p class="title" style="font-size:13px;">EXPORT DEVICES</p>
+    <p style="font-size:12px;color:#adafbc;margin-bottom:16px;">DOWNLOAD ALL DEVICES WITH STATUS</p>
 
     <div class="grid grid-cols-2 gap-3" style="margin-bottom:16px;">
       <button @click="exportFile('csv')" :disabled="exporting"
               class="nes-btn" style="display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 8px !important;">
-        <span style="font-size:20px;">📄</span>
-        <span style="font-size:6px;">CSV</span>
+        <span style="font-size:26px;">📄</span>
+        <span style="font-size:12px;">CSV</span>
       </button>
       <button @click="exportFile('xlsx')" :disabled="exporting"
               class="nes-btn is-success" style="display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 8px !important;">
-        <span style="font-size:20px;">📊</span>
-        <span style="font-size:6px;">EXCEL</span>
+        <span style="font-size:26px;">📊</span>
+        <span style="font-size:12px;">EXCEL</span>
       </button>
       <button @click="exportFile('json')" :disabled="exporting"
               class="nes-btn is-warning" style="display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 8px !important;">
-        <span style="font-size:20px;">📋</span>
-        <span style="font-size:6px;">JSON</span>
+        <span style="font-size:26px;">📋</span>
+        <span style="font-size:12px;">JSON</span>
       </button>
       <button @click="exportFile('yaml')" :disabled="exporting"
               class="nes-btn is-primary" style="display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 8px !important;">
-        <span style="font-size:20px;">📝</span>
-        <span style="font-size:6px;">YAML</span>
+        <span style="font-size:26px;">📝</span>
+        <span style="font-size:12px;">YAML</span>
       </button>
     </div>
 
     <div x-show="exporting"
-         style="font-size:6px;color:#209cee;padding:8px;border:2px solid #209cee;margin-bottom:12px;"
+         style="font-size:12px;color:#209cee;padding:8px;border:2px solid #209cee;margin-bottom:12px;"
          class="blink">⏳ PREPARING DOWNLOAD...</div>
 
     <!-- CSV example -->
     <div style="border-top:4px solid #ddd;padding-top:14px;">
-      <p style="font-size:6px;margin-bottom:8px;color:#666;">EXAMPLE CSV FORMAT:</p>
-      <pre style="font-family:'Segoe UI',Arial,sans-serif;font-size:5px;background:#212529;color:#92cc41;padding:10px;overflow-x:auto;border:3px solid #000;line-height:2;">name,ip,device_type,location
+      <p style="font-size:12px;margin-bottom:8px;color:#666;">EXAMPLE CSV FORMAT:</p>
+      <pre style="font-family:'Segoe UI',Arial,sans-serif;font-size:24px;background:#212529;color:#92cc41;padding:10px;overflow-x:auto;border:3px solid #000;line-height:2;">name,ip,device_type,location
 Router-01,192.168.1.1,router,Server Room
 Switch-01,192.168.1.2,switch,Floor 1</pre>
     </div>

@@ -5,7 +5,7 @@
 <div x-data="userManager()" x-init="load()">
 
   <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
-    <span style="font-size:6px;color:#adafbc;">MANAGE ACCOUNTS, ROLES & PERMISSIONS</span>
+    <span style="font-size:12px;color:#adafbc;">MANAGE ACCOUNTS, ROLES & PERMISSIONS</span>
     <button @click="openInvite()" class="nes-btn is-primary">+ ADD USER</button>
   </div>
 
@@ -40,19 +40,19 @@
             <!-- Avatar + email -->
             <td>
               <div style="display:flex;align-items:center;gap:10px;">
-                <div style="width:32px;height:32px;display:flex;align-items:center;justify-content:center;font-size:14px;color:#fff;border:3px solid #000;box-shadow:2px 2px 0 #000;flex-shrink:0;"
+                <div style="width:32px;height:32px;display:flex;align-items:center;justify-content:center;font-size:26px;color:#fff;border:3px solid #000;box-shadow:2px 2px 0 #000;flex-shrink:0;"
                      :style="u.role==='admin' ? 'background:#209cee;' : 'background:#adafbc;'"
                      x-text="u.email[0].toUpperCase()"></div>
                 <div>
-                  <div style="font-size:6px;margin-bottom:3px;" x-text="u.email"></div>
-                  <div style="font-size:5px;color:#adafbc;" x-text="u.full_name||'NO NAME'"></div>
+                  <div style="font-size:12px;margin-bottom:3px;" x-text="u.email"></div>
+                  <div style="font-size:24px;color:#adafbc;" x-text="u.full_name||'NO NAME'"></div>
                 </div>
               </div>
             </td>
             <!-- Role -->
             <td>
               <div class="nes-select">
-                <select x-model="u.role" @change="changeRole(u)" style="font-size:6px;">
+                <select x-model="u.role" @change="changeRole(u)" style="font-size:12px;">
                   <option value="admin">★ ADMIN</option>
                   <option value="viewer">○ VIEWER</option>
                 </select>
@@ -86,15 +86,15 @@
   <!-- Stats -->
   <div class="grid grid-cols-3 gap-4 mb-4">
     <div class="stat-box blue" style="text-align:center;padding:14px;">
-      <span class="stat-value" style="color:#209cee;font-size:18px;" x-text="users.length"></span>
+      <span class="stat-value" style="color:#209cee;font-size:24px;" x-text="users.length"></span>
       <span class="stat-label">TOTAL</span>
     </div>
     <div class="stat-box" style="text-align:center;padding:14px;border-top:8px solid #9a5ce6;">
-      <span class="stat-value" style="color:#9a5ce6;font-size:18px;" x-text="users.filter(u=>u.role==='admin').length"></span>
+      <span class="stat-value" style="color:#9a5ce6;font-size:24px;" x-text="users.filter(u=>u.role==='admin').length"></span>
       <span class="stat-label">ADMINS</span>
     </div>
     <div class="stat-box green" style="text-align:center;padding:14px;">
-      <span class="stat-value" style="color:#92cc41;font-size:18px;" x-text="users.filter(u=>u.is_active).length"></span>
+      <span class="stat-value" style="color:#92cc41;font-size:24px;" x-text="users.filter(u=>u.is_active).length"></span>
       <span class="stat-label">ACTIVE</span>
     </div>
   </div>
@@ -103,14 +103,14 @@
   <div x-show="pwModal" x-cloak class="retro-modal-overlay">
     <div class="retro-modal" @click.stop style="max-width:360px;">
       <h3>[ RESET PASSWORD ]</h3>
-      <p style="font-size:6px;color:#adafbc;margin-bottom:14px;" x-text="'FOR: '+(pwUser?.email||'')"></p>
+      <p style="font-size:12px;color:#adafbc;margin-bottom:14px;" x-text="'FOR: '+(pwUser?.email||'')"></p>
       <form @submit.prevent="submitResetPw()" style="display:flex;flex-direction:column;gap:12px;">
         <div>
           <label class="retro-label">New Password</label>
           <input x-model="newPassword" type="password" minlength="6" required
                  class="nes-input" style="width:100%;" placeholder="MIN 6 CHARS" />
         </div>
-        <div x-show="pwError" style="font-size:6px;color:#e76e55;padding:6px;border:2px solid #e76e55;" x-text="pwError"></div>
+        <div x-show="pwError" style="font-size:12px;color:#e76e55;padding:6px;border:2px solid #e76e55;" x-text="pwError"></div>
         <div style="display:flex;gap:10px;">
           <button type="submit" class="nes-btn is-primary" style="flex:1;">SAVE</button>
           <button type="button" @click="pwModal=false" class="nes-btn">CANCEL</button>
@@ -143,7 +143,7 @@
             </select>
           </div>
         </div>
-        <div x-show="inviteError" style="font-size:6px;color:#e76e55;padding:6px;border:2px solid #e76e55;" x-text="inviteError"></div>
+        <div x-show="inviteError" style="font-size:12px;color:#e76e55;padding:6px;border:2px solid #e76e55;" x-text="inviteError"></div>
         <div style="display:flex;gap:10px;">
           <button type="submit" class="nes-btn is-success" style="flex:1;">CREATE</button>
           <button type="button" @click="inviteModal=false" class="nes-btn">CANCEL</button>
@@ -154,7 +154,7 @@
 
   <!-- Toast -->
   <div x-show="toast" x-cloak
-       style="position:fixed;bottom:20px;right:20px;z-index:99999;padding:10px 14px;font-family:'Segoe UI',Arial,sans-serif;font-size:7px;background:#212529;color:#92cc41;border:4px solid #92cc41;box-shadow:6px 6px 0 #000;"
+       style="position:fixed;bottom:20px;right:20px;z-index:99999;padding:10px 14px;font-family:'Segoe UI',Arial,sans-serif;font-size:13px;background:#212529;color:#92cc41;border:4px solid #92cc41;box-shadow:6px 6px 0 #000;"
        x-text="toast"></div>
 </div>
 
