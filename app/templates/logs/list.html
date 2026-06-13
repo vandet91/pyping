@@ -23,8 +23,8 @@
       <!-- Interval -->
       <div style="display:flex;align-items:center;gap:8px;">
         <span style="font-size:6px;color:#666;">EVERY</span>
-        <div class="nes-select">
-          <select x-model="pingInterval" @change="updateInterval()" style="font-size:6px;">
+        <div>
+          <select x-model="pingInterval" @change="updateInterval()" style="font-family:'Press Start 2P',cursive;font-size:7px;padding:4px 6px;border:3px solid #212529;background:#fff;color:#212529;cursor:pointer;">
             <option value="10">10s</option>
             <option value="30">30s</option>
             <option value="60">1min</option>
@@ -68,14 +68,12 @@
            placeholder="SEARCH..." class="nes-input" style="width:160px;" />
     <input x-model="deviceId" @input.debounce.500ms="page=1; load()" type="number"
            placeholder="DEV ID" class="nes-input" style="width:90px;" />
-    <div class="nes-select">
-      <select x-model="status" @change="page=1; load()">
-        <option value="">ALL</option>
-        <option value="online">ONLINE</option>
-        <option value="offline">OFFLINE</option>
-        <option value="timeout">TIMEOUT</option>
-      </select>
-    </div>
+    <select x-model="status" @change="page=1; load()" style="font-family:'Press Start 2P',cursive;font-size:7px;padding:4px 6px;border:3px solid #212529;background:#fff;color:#212529;cursor:pointer;">
+      <option value="">ALL</option>
+      <option value="online">ONLINE</option>
+      <option value="offline">OFFLINE</option>
+      <option value="timeout">TIMEOUT</option>
+    </select>
     <input x-model="dateFrom" @change="page=1; load()" type="datetime-local" class="nes-input" style="font-size:6px;" />
     <input x-model="dateTo"   @change="page=1; load()" type="datetime-local" class="nes-input" style="font-size:6px;" />
     <button x-show="search||deviceId||status||dateFrom||dateTo"
