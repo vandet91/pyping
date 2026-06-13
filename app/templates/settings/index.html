@@ -4,54 +4,60 @@
 {% block content %}
 <div x-data="settingsPage()" x-init="load()">
 
-  <div class="bg-white dark:bg-gray-800 rounded-xl shadow p-6 max-w-2xl mb-6">
-    <h2 class="font-semibold text-lg mb-4">App Settings</h2>
-    <div class="space-y-3">
-      <!-- Skeleton while loading -->
-      <template x-if="loading">
-        <template x-for="i in 6" :key="i">
-          <div class="flex items-center gap-4">
-            <div class="skeleton h-4 w-48 rounded"></div>
-            <div class="skeleton h-8 flex-1 rounded"></div>
+  <div class="max-w-2xl space-y-5">
+
+    <!-- App Settings -->
+    <div class="card p-6">
+      <h2 class="section-title mb-4">App Settings</h2>
+      <div class="space-y-3">
+        <template x-if="loading">
+          <template x-for="i in 6" :key="i">
+            <div class="flex items-center gap-4">
+              <div class="skeleton h-4 w-44 rounded"></div>
+              <div class="skeleton h-8 flex-1 rounded"></div>
+              <div class="skeleton h-8 w-16 rounded"></div>
+            </div>
+          </template>
+        </template>
+        <template x-for="s in settings" :key="s.key">
+          <div class="flex items-center gap-3 py-1" style="border-bottom:1px solid #f1f5f9;">
+            <div class="w-52 shrink-0">
+              <div class="text-xs font-bold text-gray-700 dark:text-gray-200 font-mono" x-text="s.key"></div>
+              <div class="text-xs text-gray-400 mt-0.5" x-text="s.description"></div>
+            </div>
+            <input x-model="s.value" type="text" class="form-input flex-1 py-1.5" />
+            <button @click="saveSetting(s)" class="btn btn-primary btn-sm shrink-0">Save</button>
           </div>
         </template>
-      </template>
-      <template x-for="s in settings" :key="s.key">
-        <div class="flex items-center gap-4">
-          <div class="w-56">
-            <div class="text-sm font-medium" x-text="s.key"></div>
-            <div class="text-xs text-gray-400" x-text="s.description"></div>
-          </div>
-          <input x-model="s.value" type="text" class="flex-1 border rounded px-3 py-1.5 text-sm dark:bg-gray-700 dark:border-gray-600" />
-          <button @click="saveSetting(s)" class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded text-sm">Save</button>
-        </div>
-      </template>
-    </div>
-  </div>
-
-  <!-- Scheduler controls -->
-  <div class="bg-white dark:bg-gray-800 rounded-xl shadow p-6 max-w-2xl mb-6">
-    <h2 class="font-semibold text-lg mb-4">Scheduler</h2>
-    <div class="flex gap-3">
-      <button @click="pauseScheduler()" class="bg-yellow-500 hover:bg-yellow-600 text-white px-4 py-2 rounded text-sm">⏸ Pause</button>
-      <button @click="resumeScheduler()" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded text-sm">▶ Resume</button>
-      <button @click="triggerNow()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded text-sm">⚡ Trigger Now</button>
-    </div>
-  </div>
-
-  <!-- Test connections -->
-  <div class="bg-white dark:bg-gray-800 rounded-xl shadow p-6 max-w-2xl mb-6">
-    <h2 class="font-semibold text-lg mb-4">Test Connections</h2>
-    <div class="flex gap-3">
-      <button @click="testSmtp()" class="bg-gray-600 hover:bg-gray-700 text-white px-4 py-2 rounded text-sm">📧 Test SMTP</button>
-      <div class="flex gap-2 items-center">
-        <input x-model="testChatId" type="text" placeholder="Telegram Chat ID" class="border rounded px-3 py-2 text-sm dark:bg-gray-700 dark:border-gray-600 w-44" />
-        <button @click="testTelegram()" class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded text-sm">✈ Test Telegram</button>
       </div>
     </div>
+
+    <!-- Scheduler -->
+    <div class="card p-6">
+      <h2 class="section-title mb-3">Scheduler</h2>
+      <div class="flex gap-2 flex-wrap">
+        <button @click="pauseScheduler()" class="btn" style="background:#fef9c3;color:#a16207;border:1px solid #fde68a;">⏸ Pause</button>
+        <button @click="resumeScheduler()" class="btn btn-success">▶ Resume</button>
+        <button @click="triggerNow()" class="btn btn-primary">⚡ Trigger Now</button>
+      </div>
+    </div>
+
+    <!-- Test Connections -->
+    <div class="card p-6">
+      <h2 class="section-title mb-3">Test Connections</h2>
+      <div class="flex flex-wrap gap-3 items-center">
+        <button @click="testSmtp()" class="btn btn-secondary">📧 Test SMTP</button>
+        <div class="flex gap-2 items-center">
+          <input x-model="testChatId" type="text" placeholder="Telegram Chat ID" class="form-input w-44" />
+          <button @click="testTelegram()" class="btn btn-primary">✈ Test Telegram</button>
+        </div>
+      </div>
+    </div>
+
   </div>
 
-  <div x-show="toast" class="fixed bottom-4 right-4 bg-gray-800 text-white px-4 py-2 rounded shadow text-sm" x-text="toast"></div>
+  <div x-show="toast" class="fixed bottom-5 right-5 bg-gray-900 text-white px-4 py-3 rounded-xl shadow-2xl text-sm font-medium"
+       style="z-index:9999;" x-text="toast"></div>
 </div>
 
 <script>

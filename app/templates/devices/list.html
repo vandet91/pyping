@@ -5,16 +5,16 @@
 <div x-data="deviceList()" x-init="load()">
 
   <!-- Toolbar -->
-  <div class="flex flex-wrap gap-3 mb-4">
-    <input x-model="search" @input.debounce.400ms="load()" type="text" placeholder="Search name or IP…"
-           class="border rounded-lg px-3 py-2 text-sm dark:bg-gray-800 dark:border-gray-600 w-56" />
-    <select x-model="filterStatus" @change="load()" class="border rounded-lg px-3 py-2 text-sm dark:bg-gray-800 dark:border-gray-600">
+  <div class="toolbar">
+    <input x-model="search" @input.debounce.400ms="load()" type="text" placeholder="🔍 Search name or IP…"
+           class="form-input w-52" />
+    <select x-model="filterStatus" @change="load()" class="form-select">
       <option value="">All status</option>
-      <option value="online">Online</option>
-      <option value="offline">Offline</option>
-      <option value="unknown">Unknown</option>
+      <option value="online">🟢 Online</option>
+      <option value="offline">🔴 Offline</option>
+      <option value="unknown">⚪ Unknown</option>
     </select>
-    <select x-model="filterType" @change="load()" class="border rounded-lg px-3 py-2 text-sm dark:bg-gray-800 dark:border-gray-600">
+    <select x-model="filterType" @change="load()" class="form-select">
       <option value="">All types</option>
       <optgroup label="Network"><option>router</option><option>switch</option><option>access_point</option><option>firewall</option><option>load_balancer</option><option>modem</option><option>vpn_gateway</option><option>wireless_controller</option></optgroup>
       <optgroup label="Servers"><option>server</option><option>web_server</option><option>database_server</option><option>mail_server</option><option>dns_server</option><option>file_server</option><option>hypervisor</option></optgroup>
@@ -27,63 +27,75 @@
       <optgroup label="Other"><option>pos</option><option>other</option></optgroup>
     </select>
     <div class="flex-1"></div>
-    <a href="/devices/new" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg text-sm font-medium">+ Add Device</a>
-    <button @click="exportCsv()" class="bg-gray-500 hover:bg-gray-600 text-white px-4 py-2 rounded-lg text-sm font-medium">Export CSV</button>
+    <a href="/devices/new" class="btn btn-success">＋ Add Device</a>
+    <button @click="exportCsv()" class="btn btn-secondary">⬇ Export CSV</button>
   </div>
 
   <!-- Table -->
-  <div class="bg-white dark:bg-gray-800 rounded-xl shadow overflow-x-auto">
-    <table class="w-full text-sm">
-      <thead class="bg-gray-50 dark:bg-gray-700 text-left">
+  <div class="card overflow-x-auto">
+    <table class="data-table">
+      <thead>
         <tr>
-          <th class="px-4 py-3 font-semibold">
-            <input type="checkbox" @change="toggleAll($event)" />
-          </th>
-          <th class="px-4 py-3 font-semibold">#</th>
-          <th class="px-4 py-3 font-semibold">Name</th>
-          <th class="px-4 py-3 font-semibold">IP</th>
-          <th class="px-4 py-3 font-semibold">Type</th>
-          <th class="px-4 py-3 font-semibold">Location</th>
-          <th class="px-4 py-3 font-semibold">Status</th>
-          <th class="px-4 py-3 font-semibold">Response</th>
-          <th class="px-4 py-3 font-semibold">Last Seen</th>
-          <th class="px-4 py-3 font-semibold">Actions</th>
+          <th style="width:36px;"><input type="checkbox" @change="toggleAll($event)" class="rounded" /></th>
+          <th>#</th>
+          <th>Name</th>
+          <th>IP Address</th>
+          <th>Type</th>
+          <th>Location</th>
+          <th>Status</th>
+          <th>Response</th>
+          <th>Last Seen</th>
+          <th>Actions</th>
         </tr>
       </thead>
-      <tbody class="divide-y divide-gray-100 dark:divide-gray-700">
-        <!-- Skeleton rows while loading -->
+      <tbody>
         <template x-if="loading">
-          <template x-for="i in 6" :key="i">
+          <template x-for="i in 8" :key="i">
             <tr>
-              <td class="px-4 py-3" colspan="10">
-                <div class="skeleton h-5 w-full rounded"></div>
+              <td colspan="10" class="px-4 py-2.5">
+                <div class="skeleton h-4 rounded" :style="`width:${60+Math.random()*35}%`"></div>
               </td>
             </tr>
           </template>
         </template>
         <template x-if="!loading && devices.length === 0">
-          <tr><td colspan="10" class="px-4 py-8 text-center text-gray-400">No devices found</td></tr>
+          <tr>
+            <td colspan="10">
+              <div class="empty-state">
+                <div class="empty-state-icon">🖥</div>
+                <div class="font-medium text-gray-500">No devices found</div>
+                <div class="text-sm text-gray-400">Try adjusting your filters or add a new device</div>
+              </div>
+            </td>
+          </tr>
         </template>
         <template x-for="d in devices" :key="d.id">
-          <tr class="hover:bg-gray-50 dark:hover:bg-gray-700">
-            <td class="px-4 py-3"><input type="checkbox" :value="d.id" x-model="selected" /></td>
-            <td class="px-4 py-3 text-gray-500" x-text="d.no"></td>
-            <td class="px-4 py-3 font-medium">
-              <a :href="'/devices/' + d.id" class="text-blue-600 hover:underline" x-text="d.name"></a>
+          <tr>
+            <td><input type="checkbox" :value="d.id" x-model="selected" class="rounded" /></td>
+            <td class="text-gray-400 text-xs font-mono" x-text="d.no"></td>
+            <td>
+              <a :href="'/devices/' + d.id" class="font-semibold text-blue-600 dark:text-blue-400 hover:underline" x-text="d.name"></a>
             </td>
-            <td class="px-4 py-3 font-mono" x-text="d.ip"></td>
-            <td class="px-4 py-3 text-gray-500" x-text="d.device_type"></td>
-            <td class="px-4 py-3 text-gray-500" x-text="d.location || '—'"></td>
-            <td class="px-4 py-3">
-              <span :class="d.status === 'online' ? 'bg-green-100 text-green-700' : d.status === 'offline' ? 'bg-red-100 text-red-700' : 'bg-gray-100 text-gray-500'"
-                    class="px-2 py-0.5 rounded-full text-xs font-medium" x-text="d.status"></span>
+            <td><span class="ip-chip" x-text="d.ip"></span></td>
+            <td>
+              <span class="badge badge-blue" x-text="d.device_type"></span>
             </td>
-            <td class="px-4 py-3 text-gray-600" x-text="d.last_response_ms ? d.last_response_ms.toFixed(1) + 'ms' : '—'"></td>
-            <td class="px-4 py-3 text-gray-400 text-xs" x-text="d.last_seen ? formatDate(d.last_seen) : '—'"></td>
-            <td class="px-4 py-3 flex gap-2">
-              <button @click="pingDevice(d)" class="text-blue-600 hover:underline text-xs">Ping</button>
-              <a :href="'/devices/' + d.id + '/edit'" class="text-yellow-600 hover:underline text-xs">Edit</a>
-              <button @click="deleteDevice(d)" class="text-red-500 hover:underline text-xs">Delete</button>
+            <td class="text-gray-500 text-xs" x-text="d.location || '—'"></td>
+            <td>
+              <span class="badge"
+                :class="d.status==='online' ? 'badge-green' : d.status==='offline' ? 'badge-red' : 'badge-gray'">
+                <span class="status-dot" :class="d.status==='online' ? 'online' : d.status==='offline' ? 'offline' : 'unknown'"></span>
+                <span x-text="d.status || 'unknown'"></span>
+              </span>
+            </td>
+            <td class="text-gray-600 dark:text-gray-300 text-xs font-mono" x-text="d.last_response_ms ? d.last_response_ms.toFixed(1) + 'ms' : '—'"></td>
+            <td class="text-gray-400 text-xs" x-text="d.last_seen ? formatDate(d.last_seen) : '—'"></td>
+            <td>
+              <div class="flex items-center gap-1.5">
+                <button @click="pingDevice(d)" class="btn btn-secondary btn-sm">📡</button>
+                <a :href="'/devices/' + d.id + '/edit'" class="btn btn-secondary btn-sm">✏️</a>
+                <button @click="deleteDevice(d)" class="btn btn-sm" style="background:#fef2f2;color:#dc2626;border:1px solid #fecaca;">🗑</button>
+              </div>
             </td>
           </tr>
         </template>
@@ -91,24 +103,20 @@
     </table>
   </div>
 
-  <!-- Pagination -->
-  <div class="flex items-center justify-between mt-4 text-sm">
-    <span class="text-gray-500" x-text="`${pagination.total} devices`"></span>
-    <div class="flex gap-2">
-      <button @click="prevPage()" :disabled="page <= 1" class="px-3 py-1 border rounded disabled:opacity-40">Prev</button>
-      <span class="px-3 py-1" x-text="`${page} / ${pagination.total_pages || 1}`"></span>
-      <button @click="nextPage()" :disabled="page >= pagination.total_pages" class="px-3 py-1 border rounded disabled:opacity-40">Next</button>
+  <!-- Footer row: pagination + bulk actions -->
+  <div class="flex items-center justify-between mt-3 flex-wrap gap-3">
+    <div class="flex items-center gap-2">
+      <span x-show="selected.length > 0" class="text-sm text-gray-500" x-text="`${selected.length} selected`"></span>
+      <button x-show="selected.length > 0" @click="pingSelected()" class="btn btn-primary btn-sm">📡 Ping</button>
+      <button x-show="selected.length > 0" @click="deleteSelected()" class="btn btn-sm" style="background:#fef2f2;color:#dc2626;border:1px solid #fecaca;">🗑 Delete</button>
+      <span x-show="selected.length === 0" class="text-sm text-gray-400" x-text="`${pagination.total ?? 0} devices`"></span>
+    </div>
+    <div class="flex items-center gap-1.5">
+      <button @click="prevPage()" :disabled="page <= 1" class="page-btn" :class="page<=1?'opacity-40 cursor-not-allowed':''">‹</button>
+      <span class="text-xs text-gray-500 px-2" x-text="`${page} / ${pagination.total_pages || 1}`"></span>
+      <button @click="nextPage()" :disabled="page >= pagination.total_pages" class="page-btn" :class="page>=pagination.total_pages?'opacity-40 cursor-not-allowed':''">›</button>
     </div>
   </div>
-
-  <!-- Bulk actions -->
-  <div x-show="selected.length > 0" class="mt-3 flex gap-3 items-center text-sm">
-    <span class="text-gray-600" x-text="`${selected.length} selected`"></span>
-    <button @click="pingSelected()" class="bg-blue-600 text-white px-3 py-1 rounded">Ping Selected</button>
-    <button @click="deleteSelected()" class="bg-red-500 text-white px-3 py-1 rounded">Delete Selected</button>
-  </div>
-
-  <div x-show="toast" class="fixed bottom-4 right-4 bg-gray-800 text-white px-4 py-2 rounded shadow text-sm" x-text="toast"></div>
 </div>
 
 <script>

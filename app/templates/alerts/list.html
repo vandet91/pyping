@@ -5,45 +5,54 @@
 <div x-data="alertList()" x-init="load()">
 
   <div class="flex justify-end mb-4">
-    <button @click="openNew()" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg text-sm font-medium">+ Add Rule</button>
+    <button @click="openNew()" class="btn btn-success">＋ Add Rule</button>
   </div>
 
-  <div class="bg-white dark:bg-gray-800 rounded-xl shadow overflow-x-auto mb-6">
-    <table class="w-full text-sm">
-      <thead class="bg-gray-50 dark:bg-gray-700 text-left">
+  <div class="card overflow-x-auto mb-6">
+    <table class="data-table">
+      <thead>
         <tr>
-          <th class="px-4 py-3 font-semibold">#</th>
-          <th class="px-4 py-3 font-semibold">Target</th>
-          <th class="px-4 py-3 font-semibold">Trigger</th>
-          <th class="px-4 py-3 font-semibold">Channel</th>
-          <th class="px-4 py-3 font-semibold">Cooldown</th>
-          <th class="px-4 py-3 font-semibold">Active</th>
-          <th class="px-4 py-3 font-semibold">Actions</th>
+          <th>#</th>
+          <th>Target</th>
+          <th>Trigger</th>
+          <th>Channel</th>
+          <th>Cooldown</th>
+          <th>Active</th>
+          <th>Actions</th>
         </tr>
       </thead>
-      <tbody class="divide-y divide-gray-100 dark:divide-gray-700">
+      <tbody>
         <template x-if="loading">
           <template x-for="i in 3" :key="i">
-            <tr><td colspan="7" class="px-4 py-3"><div class="skeleton h-5 w-full rounded"></div></td></tr>
+            <tr><td colspan="7" class="px-4 py-2.5"><div class="skeleton h-4 w-full rounded"></div></td></tr>
           </template>
         </template>
         <template x-if="!loading && rules.length === 0">
-          <tr><td colspan="7" class="px-4 py-8 text-center text-gray-400">No alert rules configured</td></tr>
+          <tr><td colspan="7">
+            <div class="empty-state">
+              <div class="empty-state-icon">🔔</div>
+              <div class="font-medium text-gray-500">No alert rules configured</div>
+            </div>
+          </td></tr>
         </template>
         <template x-for="r in rules" :key="r.id">
-          <tr class="hover:bg-gray-50 dark:hover:bg-gray-700">
-            <td class="px-4 py-3 text-gray-500" x-text="r.id"></td>
-            <td class="px-4 py-3" x-text="r.device_id ? 'Device #'+r.device_id : 'All devices'"></td>
-            <td class="px-4 py-3 font-medium" x-text="r.trigger"></td>
-            <td class="px-4 py-3" x-text="r.channel"></td>
-            <td class="px-4 py-3 text-gray-500" x-text="r.cooldown_minutes + 'm'"></td>
-            <td class="px-4 py-3">
-              <span :class="r.is_active ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-400'"
-                    class="px-2 py-0.5 rounded-full text-xs" x-text="r.is_active ? 'Yes' : 'No'"></span>
+          <tr>
+            <td class="text-gray-400 text-xs font-mono" x-text="r.id"></td>
+            <td>
+              <span class="badge badge-blue" x-text="r.device_id ? 'Device #'+r.device_id : 'All devices'"></span>
             </td>
-            <td class="px-4 py-3 flex gap-2">
-              <button @click="openEdit(r)" class="text-yellow-600 hover:underline text-xs">Edit</button>
-              <button @click="deleteRule(r)" class="text-red-500 hover:underline text-xs">Delete</button>
+            <td><span class="badge badge-purple" x-text="r.trigger"></span></td>
+            <td><span class="badge badge-gray" x-text="r.channel"></span></td>
+            <td class="text-gray-500 text-xs" x-text="r.cooldown_minutes + ' min'"></td>
+            <td>
+              <span class="badge" :class="r.is_active ? 'badge-green' : 'badge-gray'"
+                    x-text="r.is_active ? '● Active' : '○ Off'"></span>
+            </td>
+            <td>
+              <div class="flex gap-1.5">
+                <button @click="openEdit(r)" class="btn btn-secondary btn-sm">✏️ Edit</button>
+                <button @click="deleteRule(r)" class="btn btn-sm" style="background:#fef2f2;color:#dc2626;border:1px solid #fecaca;">🗑</button>
+              </div>
             </td>
           </tr>
         </template>
@@ -52,26 +61,27 @@
   </div>
 
   <!-- Modal -->
-  <div x-show="modal" x-cloak class="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-xl p-6 w-full max-w-lg mx-4" @click.stop>
-      <h3 class="font-semibold text-lg mb-4" x-text="form.id ? 'Edit Alert Rule' : 'New Alert Rule'"></h3>
+  <div x-show="modal" x-cloak class="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50">
+    <div class="bg-white dark:bg-gray-900 rounded-2xl shadow-2xl p-6 w-full max-w-lg mx-4" @click.stop
+         style="border:1px solid rgba(0,0,0,0.06);">
+      <h3 class="font-bold text-base mb-4" x-text="form.id ? 'Edit Alert Rule' : 'New Alert Rule'"></h3>
       <form @submit.prevent="save()" class="space-y-3">
         <div>
-          <label class="block text-sm font-medium mb-1">Device ID (blank = all)</label>
-          <input x-model="form.device_id" type="number" class="w-full border rounded px-3 py-2 text-sm dark:bg-gray-700 dark:border-gray-600" />
+          <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5">Device ID (blank = all)</label>
+          <input x-model="form.device_id" type="number" class="form-input w-full" />
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-sm font-medium mb-1">Trigger</label>
-            <select x-model="form.trigger" class="w-full border rounded px-3 py-2 text-sm dark:bg-gray-700 dark:border-gray-600">
+            <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5">Trigger</label>
+            <select x-model="form.trigger" class="form-select w-full">
               <option value="device_down">device_down</option>
               <option value="device_up">device_up</option>
               <option value="response_slow">response_slow</option>
             </select>
           </div>
           <div>
-            <label class="block text-sm font-medium mb-1">Channel</label>
-            <select x-model="form.channel" class="w-full border rounded px-3 py-2 text-sm dark:bg-gray-700 dark:border-gray-600">
+            <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5">Channel</label>
+            <select x-model="form.channel" class="form-select w-full">
               <option value="email">email</option>
               <option value="telegram">telegram</option>
               <option value="both">both</option>
@@ -79,33 +89,34 @@
           </div>
         </div>
         <div x-show="form.trigger === 'response_slow'">
-          <label class="block text-sm font-medium mb-1">Threshold (ms)</label>
-          <input x-model="form.threshold_ms" type="number" class="w-full border rounded px-3 py-2 text-sm dark:bg-gray-700 dark:border-gray-600" />
+          <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5">Threshold (ms)</label>
+          <input x-model="form.threshold_ms" type="number" class="form-input w-full" />
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-sm font-medium mb-1">Consecutive Failures</label>
-            <input x-model="form.consecutive_failures" type="number" min="1" class="w-full border rounded px-3 py-2 text-sm dark:bg-gray-700 dark:border-gray-600" />
+            <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5">Consecutive Failures</label>
+            <input x-model="form.consecutive_failures" type="number" min="1" class="form-input w-full" />
           </div>
           <div>
-            <label class="block text-sm font-medium mb-1">Cooldown (min)</label>
-            <input x-model="form.cooldown_minutes" type="number" min="1" class="w-full border rounded px-3 py-2 text-sm dark:bg-gray-700 dark:border-gray-600" />
+            <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5">Cooldown (min)</label>
+            <input x-model="form.cooldown_minutes" type="number" min="1" class="form-input w-full" />
           </div>
         </div>
         <div>
-          <label class="block text-sm font-medium mb-1">Email Recipients (comma-separated)</label>
-          <input x-model="form.email_recipients" type="text" class="w-full border rounded px-3 py-2 text-sm dark:bg-gray-700 dark:border-gray-600" />
+          <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5">Email Recipients</label>
+          <input x-model="form.email_recipients" type="text" placeholder="comma-separated" class="form-input w-full" />
         </div>
         <div>
-          <label class="block text-sm font-medium mb-1">Telegram Chat IDs (comma-separated)</label>
-          <input x-model="form.telegram_chat_ids" type="text" class="w-full border rounded px-3 py-2 text-sm dark:bg-gray-700 dark:border-gray-600" />
+          <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5">Telegram Chat IDs</label>
+          <input x-model="form.telegram_chat_ids" type="text" placeholder="comma-separated" class="form-input w-full" />
         </div>
-        <label class="flex items-center gap-2 text-sm cursor-pointer">
-          <input type="checkbox" x-model="form.is_active" class="rounded" /> Active
+        <label class="flex items-center gap-2.5 text-sm cursor-pointer py-1">
+          <input type="checkbox" x-model="form.is_active" class="rounded w-4 h-4" />
+          <span class="font-medium">Active</span>
         </label>
         <div class="flex gap-3 pt-2">
-          <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded text-sm font-medium">Save</button>
-          <button type="button" @click="modal = false" class="px-4 py-2 rounded text-sm border dark:border-gray-600">Cancel</button>
+          <button type="submit" class="btn btn-primary flex-1">Save Rule</button>
+          <button type="button" @click="modal = false" class="btn btn-secondary">Cancel</button>
         </div>
       </form>
     </div>

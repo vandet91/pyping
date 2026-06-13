@@ -79,93 +79,333 @@
   <style>
     [x-cloak] { display: none !important; }
 
-    /* Hide entire page until Alpine has initialized — prevents all flash/splash */
-    html.alpine-not-ready body {
-      visibility: hidden;
-      pointer-events: none;
-    }
-    /* Fade in once Alpine is ready */
-    body.alpine-ready {
-      animation: fadeIn 0.12s ease;
-    }
-    @keyframes fadeIn {
-      from { opacity: 0; }
-      to   { opacity: 1; }
-    }
+    /* ── System font stack ── */
+    body { font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
 
+    /* ── Flash prevention ── */
+    html.alpine-not-ready body { visibility: hidden; pointer-events: none; }
+    body.alpine-ready { animation: fadeIn 0.15s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(2px); } to { opacity: 1; transform: none; } }
+
+    /* ══════════════════════════════════════════
+       SIDEBAR
+    ══════════════════════════════════════════ */
     .nav-item {
       display: flex; align-items: center; gap: 10px;
-      padding: 9px 12px; border-radius: 10px;
-      font-size: 0.875rem; font-weight: 500;
-      color: rgba(255,255,255,0.75);
-      transition: all 0.15s ease;
+      padding: 8px 12px; border-radius: 8px;
+      font-size: 0.8125rem; font-weight: 500;
+      color: rgba(255,255,255,0.65);
+      transition: background 0.15s, color 0.15s;
       cursor: pointer; text-decoration: none;
       white-space: nowrap; overflow: hidden;
     }
     .nav-item:hover {
-      background: rgba(255,255,255,0.12);
+      background: rgba(255,255,255,0.1);
       color: #fff;
     }
     .nav-item.active {
-      background: rgba(255,255,255,0.18);
+      background: rgba(99,102,241,0.35);
       color: #fff;
-      box-shadow: inset 3px 0 0 #60a5fa;
+      font-weight: 600;
     }
-    .nav-icon {
-      font-size: 1.1rem; width: 22px; text-align: center; flex-shrink: 0;
-    }
-    .nav-label { transition: opacity 0.2s, width 0.2s; }
+    .nav-item.active .nav-icon { filter: drop-shadow(0 0 4px rgba(139,92,246,0.7)); }
+    .nav-icon { font-size: 1rem; width: 20px; text-align: center; flex-shrink: 0; }
+    .nav-label { transition: opacity 0.18s, width 0.18s; }
     .nav-section-label {
-      font-size: 0.65rem; font-weight: 700; letter-spacing: 0.1em;
-      color: rgba(255,255,255,0.35); text-transform: uppercase;
-      padding: 12px 12px 4px; white-space: nowrap; overflow: hidden;
+      font-size: 0.6rem; font-weight: 700; letter-spacing: 0.12em;
+      color: rgba(255,255,255,0.28); text-transform: uppercase;
+      padding: 14px 12px 5px; white-space: nowrap; overflow: hidden;
     }
     .sidebar-collapsed .nav-label { opacity: 0; width: 0; overflow: hidden; }
     .sidebar-collapsed .nav-section-label { opacity: 0; }
     .sidebar-collapsed { width: 64px !important; }
     .sidebar-expanded { width: 240px; }
 
-    /* Sidebar width — set immediately from data-sidebar to avoid flash */
-    html[data-sidebar='open'] #sidebar { width: 240px; }
+    /* Sidebar instant-width (no flash) */
+    html[data-sidebar='open']   #sidebar { width: 240px; }
     html[data-sidebar='closed'] #sidebar { width: 64px; }
-    /* Only animate after Alpine has mounted */
-    #sidebar.ready { transition: width 0.2s ease; }
+    #sidebar.ready { transition: width 0.22s cubic-bezier(.4,0,.2,1); }
 
-    /* Scrollbar */
+    /* Tooltip for collapsed sidebar */
+    .sidebar-collapsed .nav-item { position: relative; }
+    .sidebar-collapsed .nav-item:hover::after {
+      content: attr(data-label);
+      position: absolute; left: 56px; top: 50%; transform: translateY(-50%);
+      background: #0f172a; color: #f1f5f9;
+      padding: 5px 10px; border-radius: 7px; font-size: 0.78rem;
+      white-space: nowrap; z-index: 9999;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.35);
+      border: 1px solid rgba(255,255,255,0.08);
+      pointer-events: none;
+    }
+
+    /* ══════════════════════════════════════════
+       CARDS & PANELS
+    ══════════════════════════════════════════ */
+    .card {
+      background: #fff;
+      border-radius: 14px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.06), 0 4px 16px rgba(0,0,0,0.04);
+      border: 1px solid rgba(0,0,0,0.05);
+    }
+    .dark .card {
+      background: #1e293b;
+      border-color: rgba(255,255,255,0.06);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.3), 0 4px 16px rgba(0,0,0,0.2);
+    }
+
+    /* ══════════════════════════════════════════
+       STAT CARDS
+    ══════════════════════════════════════════ */
+    .stat-card {
+      background: #fff;
+      border-radius: 14px;
+      padding: 20px;
+      border: 1px solid rgba(0,0,0,0.05);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05), 0 4px 16px rgba(0,0,0,0.04);
+      position: relative; overflow: hidden;
+    }
+    .dark .stat-card {
+      background: #1e293b;
+      border-color: rgba(255,255,255,0.06);
+    }
+    .stat-card::before {
+      content: '';
+      position: absolute; top: 0; left: 0; right: 0; height: 3px;
+      border-radius: 14px 14px 0 0;
+    }
+    .stat-card.blue::before  { background: linear-gradient(90deg,#3b82f6,#6366f1); }
+    .stat-card.green::before { background: linear-gradient(90deg,#22c55e,#10b981); }
+    .stat-card.red::before   { background: linear-gradient(90deg,#ef4444,#f97316); }
+    .stat-card.amber::before { background: linear-gradient(90deg,#f59e0b,#eab308); }
+    .stat-value { font-size: 2rem; font-weight: 700; line-height: 1.1; letter-spacing: -0.03em; }
+    .stat-label { font-size: 0.78rem; font-weight: 500; color: #64748b; margin-top: 4px; }
+    .dark .stat-label { color: #94a3b8; }
+
+    /* ══════════════════════════════════════════
+       TABLES
+    ══════════════════════════════════════════ */
+    .data-table {
+      width: 100%; border-collapse: collapse; font-size: 0.82rem;
+    }
+    .data-table thead th {
+      background: #f8fafc;
+      color: #64748b; font-size: 0.7rem; font-weight: 700;
+      letter-spacing: 0.07em; text-transform: uppercase;
+      padding: 11px 14px; text-align: left;
+      border-bottom: 1px solid #e2e8f0;
+      white-space: nowrap;
+    }
+    .dark .data-table thead th {
+      background: #0f172a; color: #64748b; border-bottom-color: #1e293b;
+    }
+    .data-table tbody tr {
+      border-bottom: 1px solid #f1f5f9;
+      transition: background 0.1s;
+    }
+    .dark .data-table tbody tr { border-bottom-color: #1e293b; }
+    .data-table tbody tr:hover { background: #f8fafc; }
+    .dark .data-table tbody tr:hover { background: rgba(255,255,255,0.03); }
+    .data-table tbody td { padding: 11px 14px; vertical-align: middle; }
+    .data-table tbody tr:last-child { border-bottom: none; }
+
+    /* ══════════════════════════════════════════
+       STATUS BADGES
+    ══════════════════════════════════════════ */
+    .badge {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 3px 9px; border-radius: 99px;
+      font-size: 0.7rem; font-weight: 600; letter-spacing: 0.02em;
+      white-space: nowrap;
+    }
+    .badge-green  { background: #dcfce7; color: #15803d; }
+    .badge-red    { background: #fee2e2; color: #dc2626; }
+    .badge-yellow { background: #fef9c3; color: #a16207; }
+    .badge-gray   { background: #f1f5f9; color: #64748b; }
+    .badge-blue   { background: #dbeafe; color: #1d4ed8; }
+    .badge-purple { background: #ede9fe; color: #7c3aed; }
+    .dark .badge-green  { background: rgba(34,197,94,0.15);  color: #4ade80; }
+    .dark .badge-red    { background: rgba(239,68,68,0.15);  color: #f87171; }
+    .dark .badge-yellow { background: rgba(234,179,8,0.15);  color: #facc15; }
+    .dark .badge-gray   { background: rgba(100,116,139,0.2); color: #94a3b8; }
+    .dark .badge-blue   { background: rgba(59,130,246,0.15); color: #60a5fa; }
+    .dark .badge-purple { background: rgba(139,92,246,0.15); color: #a78bfa; }
+
+    /* Status dot */
+    .status-dot {
+      display: inline-block; width: 7px; height: 7px;
+      border-radius: 50%; flex-shrink: 0;
+    }
+    .status-dot.online  { background: #22c55e; box-shadow: 0 0 0 3px rgba(34,197,94,0.2); }
+    .status-dot.offline { background: #ef4444; box-shadow: 0 0 0 3px rgba(239,68,68,0.2); }
+    .status-dot.unknown { background: #94a3b8; }
+
+    /* ══════════════════════════════════════════
+       BUTTONS
+    ══════════════════════════════════════════ */
+    .btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 8px 16px; border-radius: 9px;
+      font-size: 0.8125rem; font-weight: 600;
+      transition: all 0.15s; cursor: pointer; border: none;
+      white-space: nowrap; line-height: 1;
+    }
+    .btn-primary   { background: #3b82f6; color: #fff; }
+    .btn-primary:hover   { background: #2563eb; box-shadow: 0 4px 14px rgba(59,130,246,0.4); }
+    .btn-success   { background: #22c55e; color: #fff; }
+    .btn-success:hover   { background: #16a34a; box-shadow: 0 4px 14px rgba(34,197,94,0.4); }
+    .btn-danger    { background: #ef4444; color: #fff; }
+    .btn-danger:hover    { background: #dc2626; }
+    .btn-secondary { background: #f1f5f9; color: #374151; border: 1px solid #e2e8f0; }
+    .btn-secondary:hover { background: #e2e8f0; }
+    .dark .btn-secondary { background: #1e293b; color: #cbd5e1; border-color: #334155; }
+    .dark .btn-secondary:hover { background: #334155; }
+    .btn-sm { padding: 5px 10px; font-size: 0.75rem; border-radius: 7px; }
+    .btn-icon { padding: 7px; border-radius: 8px; }
+
+    /* ══════════════════════════════════════════
+       FORM CONTROLS
+    ══════════════════════════════════════════ */
+    .form-input, .form-select {
+      border: 1px solid #e2e8f0; border-radius: 9px;
+      padding: 8px 12px; font-size: 0.8125rem;
+      background: #fff; color: inherit;
+      transition: border-color 0.15s, box-shadow 0.15s;
+      outline: none;
+    }
+    .form-input:focus, .form-select:focus {
+      border-color: #3b82f6;
+      box-shadow: 0 0 0 3px rgba(59,130,246,0.15);
+    }
+    .dark .form-input, .dark .form-select {
+      background: #0f172a; border-color: #1e293b; color: #e2e8f0;
+    }
+    .dark .form-input:focus, .dark .form-select:focus {
+      border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59,130,246,0.2);
+    }
+
+    /* ══════════════════════════════════════════
+       SCROLLBAR
+    ══════════════════════════════════════════ */
     ::-webkit-scrollbar { width: 5px; height: 5px; }
     ::-webkit-scrollbar-track { background: transparent; }
-    ::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 99px; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 99px; }
+    .dark ::-webkit-scrollbar-thumb { background: #334155; }
 
-    /* Skeleton shimmer for loading states */
+    /* ══════════════════════════════════════════
+       SKELETON SHIMMER
+    ══════════════════════════════════════════ */
     .skeleton {
-      background: linear-gradient(90deg, #e2e8f0 25%, #f1f5f9 50%, #e2e8f0 75%);
+      background: linear-gradient(90deg, #e2e8f0 25%, #f8fafc 50%, #e2e8f0 75%);
       background-size: 200% 100%;
-      animation: shimmer 1.4s infinite;
+      animation: shimmer 1.5s infinite;
       border-radius: 6px;
     }
     .dark .skeleton {
       background: linear-gradient(90deg, #1e293b 25%, #273548 50%, #1e293b 75%);
       background-size: 200% 100%;
     }
-    @keyframes shimmer {
-      0%   { background-position: 200% 0; }
-      100% { background-position: -200% 0; }
+    @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+
+    /* ══════════════════════════════════════════
+       IP CHIP
+    ══════════════════════════════════════════ */
+    .ip-chip {
+      font-family: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
+      font-size: 0.72rem; background: #f1f5f9; color: #475569;
+      border-radius: 6px; padding: 2px 7px; display: inline-block;
+      border: 1px solid #e2e8f0;
+    }
+    .dark .ip-chip { background: #0f172a; color: #94a3b8; border-color: #1e293b; }
+
+    /* ══════════════════════════════════════════
+       PAGE SECTION HEADER
+    ══════════════════════════════════════════ */
+    .section-header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 16px;
+    }
+    .section-title {
+      font-size: 0.95rem; font-weight: 700; color: #1e293b;
+    }
+    .dark .section-title { color: #f1f5f9; }
+
+    /* ══════════════════════════════════════════
+       TOOLBAR ROW
+    ══════════════════════════════════════════ */
+    .toolbar {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+      background: #fff; border-radius: 12px; padding: 12px 16px;
+      border: 1px solid rgba(0,0,0,0.05);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+      margin-bottom: 14px;
+    }
+    .dark .toolbar {
+      background: #1e293b; border-color: rgba(255,255,255,0.06);
     }
 
-    /* Tooltip for collapsed sidebar */
-    .sidebar-collapsed .nav-item { position: relative; }
-    .sidebar-collapsed .nav-item:hover::after {
-      content: attr(data-label);
-      position: absolute; left: 54px; top: 50%; transform: translateY(-50%);
-      background: #1e293b; color: #f1f5f9;
-      padding: 4px 10px; border-radius: 6px; font-size: 0.8rem;
-      white-space: nowrap; z-index: 9999;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.3);
-      pointer-events: none;
+    /* ══════════════════════════════════════════
+       RESPONSE BAR
+    ══════════════════════════════════════════ */
+    .resp-bar-track {
+      width: 80px; height: 6px; background: #e2e8f0;
+      border-radius: 99px; overflow: hidden; display: inline-block; vertical-align: middle;
     }
+    .dark .resp-bar-track { background: #1e293b; }
+    .resp-bar-fill {
+      height: 100%; border-radius: 99px;
+      background: linear-gradient(90deg, #22c55e, #f59e0b, #ef4444);
+    }
+
+    /* ══════════════════════════════════════════
+       TOGGLE SWITCH
+    ══════════════════════════════════════════ */
+    .toggle-track {
+      position: relative; display: inline-flex;
+      height: 22px; width: 40px; align-items: center;
+      border-radius: 99px; transition: background 0.2s; cursor: pointer;
+      flex-shrink: 0;
+    }
+    .toggle-thumb {
+      position: absolute; left: 2px;
+      width: 18px; height: 18px; border-radius: 50%; background: #fff;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.25);
+      transition: transform 0.2s cubic-bezier(.4,0,.2,1);
+    }
+    .toggle-on .toggle-thumb  { transform: translateX(18px); }
+
+    /* ══════════════════════════════════════════
+       PAGINATION
+    ══════════════════════════════════════════ */
+    .page-btn {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 32px; height: 32px; border-radius: 8px;
+      font-size: 0.8rem; font-weight: 500;
+      border: 1px solid #e2e8f0; background: #fff; color: #374151;
+      cursor: pointer; transition: all 0.12s;
+    }
+    .page-btn:hover { background: #f1f5f9; border-color: #cbd5e1; }
+    .page-btn.active { background: #3b82f6; color: #fff; border-color: #3b82f6; }
+    .dark .page-btn { background: #1e293b; border-color: #334155; color: #cbd5e1; }
+    .dark .page-btn:hover { background: #273548; }
+
+    /* ══════════════════════════════════════════
+       MISC
+    ══════════════════════════════════════════ */
+    /* Smooth focus rings */
+    button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible {
+      outline: 2px solid #3b82f6; outline-offset: 2px; border-radius: 6px;
+    }
+    /* Empty state */
+    .empty-state {
+      display: flex; flex-direction: column; align-items: center;
+      justify-content: center; gap: 8px;
+      padding: 48px 24px; color: #94a3b8; text-align: center;
+    }
+    .empty-state-icon { font-size: 2.5rem; opacity: 0.5; }
   </style>
 </head>
-<body class="bg-slate-100 dark:bg-gray-950 text-gray-900 dark:text-gray-100 min-h-screen flex">
+<body class="bg-[#f0f4f8] dark:bg-[#080f1a] text-gray-900 dark:text-gray-100 min-h-screen flex">
 
 <!-- Top progress bar — appears during any apiFetch call -->
 <div id="page-progress" style="opacity:0;transition:opacity 0.15s ease"
@@ -185,49 +425,49 @@
   id="sidebar"
   :class="[sidebarOpen ? 'sidebar-expanded' : 'sidebar-collapsed', sidebarReady ? 'ready' : '']"
   @click.outside="null"
-  class="bg-gradient-to-b from-slate-900 to-slate-800 text-white flex flex-col shrink-0 min-h-screen z-30 relative overflow-hidden">
+  class="text-white flex flex-col shrink-0 min-h-screen z-30 relative overflow-hidden"
+  style="background: linear-gradient(175deg, #0f172a 0%, #1a1f35 60%, #111827 100%); border-right: 1px solid rgba(255,255,255,0.06);">
 
-  <!-- Logo + toggle in one row -->
-  <div class="flex items-center gap-3 px-3 py-4 border-b border-white/10 min-h-[64px]">
-    <div class="w-9 h-9 bg-blue-500 rounded-xl flex items-center justify-center text-xl shrink-0 shadow">🌐</div>
-    <div class="nav-label flex-1 overflow-hidden">
-      <div class="font-bold text-base leading-tight whitespace-nowrap">{{ app_name }}</div>
-      <div class="text-xs text-slate-400">Network Monitor</div>
+  <!-- Logo + toggle -->
+  <div class="flex items-center gap-2.5 px-3 py-4 min-h-[64px]" style="border-bottom: 1px solid rgba(255,255,255,0.07);">
+    <div class="w-9 h-9 rounded-xl flex items-center justify-center text-lg shrink-0"
+         style="background: linear-gradient(135deg,#3b82f6,#6366f1); box-shadow: 0 4px 12px rgba(99,102,241,0.4);">🌐</div>
+    <div class="nav-label flex-1 overflow-hidden min-w-0">
+      <div class="font-bold text-sm leading-tight whitespace-nowrap tracking-tight">{{ app_name }}</div>
+      <div class="text-xs mt-0.5" style="color:rgba(255,255,255,0.35);">Network Monitor</div>
     </div>
-    <!-- Toggle button — only visible when sidebar is open -->
     <button x-show="sidebarOpen"
       @click="sidebarOpen = false; document.documentElement.setAttribute('data-sidebar', 'closed')"
-      class="shrink-0 w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center text-white/70 hover:text-white transition-colors"
-      title="Collapse sidebar">
-      ‹‹
-    </button>
+      class="shrink-0 w-7 h-7 rounded-lg flex items-center justify-center transition-all text-xs"
+      style="background:rgba(255,255,255,0.08); color:rgba(255,255,255,0.5);"
+      onmouseover="this.style.background='rgba(255,255,255,0.16)';this.style.color='#fff'"
+      onmouseout="this.style.background='rgba(255,255,255,0.08)';this.style.color='rgba(255,255,255,0.5)'"
+      title="Collapse">‹‹</button>
   </div>
 
-  <!-- Expand button — shown at top when collapsed -->
+  <!-- Expand button -->
   <button x-show="!sidebarOpen"
     @click="sidebarOpen = true; document.documentElement.setAttribute('data-sidebar', 'open')"
-    class="mx-auto mt-3 mb-1 w-9 h-9 rounded-xl bg-white/10 hover:bg-blue-500 flex items-center justify-center text-white/80 hover:text-white transition-colors text-base"
-    title="Expand sidebar">
-    ››
-  </button>
+    class="mx-auto mt-3 mb-1 w-9 h-9 rounded-xl flex items-center justify-center transition-all text-sm"
+    style="background:rgba(255,255,255,0.08); color:rgba(255,255,255,0.6);"
+    onmouseover="this.style.background='rgba(99,102,241,0.5)';this.style.color='#fff'"
+    onmouseout="this.style.background='rgba(255,255,255,0.08)';this.style.color='rgba(255,255,255,0.6)'"
+    title="Expand">››</button>
 
   <!-- Navigation -->
   <nav class="flex-1 px-2 py-3 overflow-y-auto space-y-0.5">
 
     <div class="nav-section-label">Main</div>
-
     <a href="/" data-label="Dashboard"
        class="nav-item {% if request.url.path == '/' %}active{% endif %}">
-      <span class="nav-icon">📊</span>
+      <span class="nav-icon">⬡</span>
       <span class="nav-label">Dashboard</span>
     </a>
-
     <a href="/devices" data-label="Devices"
        class="nav-item {% if '/devices' in request.url.path %}active{% endif %}">
-      <span class="nav-icon">🖥️</span>
+      <span class="nav-icon">🖥</span>
       <span class="nav-label">Devices</span>
     </a>
-
     <a href="/ping" data-label="Ping Center"
        class="nav-item {% if request.url.path == '/ping' %}active{% endif %}">
       <span class="nav-icon">📡</span>
@@ -235,13 +475,11 @@
     </a>
 
     <div class="nav-section-label">Monitor</div>
-
     <a href="/logs" data-label="Ping Logs"
        class="nav-item {% if '/logs' in request.url.path %}active{% endif %}">
       <span class="nav-icon">📋</span>
       <span class="nav-label">Ping Logs</span>
     </a>
-
     <a href="/alerts" data-label="Alerts"
        class="nav-item {% if '/alerts' in request.url.path %}active{% endif %}">
       <span class="nav-icon">🔔</span>
@@ -249,19 +487,16 @@
     </a>
 
     <div class="nav-section-label">Manage</div>
-
     <a href="/import-export" data-label="Import / Export"
        class="nav-item {% if '/import-export' in request.url.path %}active{% endif %}">
       <span class="nav-icon">📁</span>
       <span class="nav-label">Import / Export</span>
     </a>
-
     <a href="/users" data-label="Users"
        class="nav-item {% if '/users' in request.url.path %}active{% endif %}">
       <span class="nav-icon">👥</span>
       <span class="nav-label">Users</span>
     </a>
-
     <a href="/settings" data-label="Settings"
        class="nav-item {% if '/settings' in request.url.path %}active{% endif %}">
       <span class="nav-icon">⚙️</span>
@@ -271,33 +506,23 @@
   </nav>
 
   <!-- Bottom: user + theme -->
-  <div class="px-2 py-3 border-t border-white/10 space-y-1">
-
-    <!-- Dark mode toggle -->
-    <button @click="darkMode = !darkMode"
-            data-label="Toggle Theme"
-            class="nav-item w-full text-left">
+  <div class="px-2 py-3 space-y-0.5" style="border-top: 1px solid rgba(255,255,255,0.07);">
+    <button @click="darkMode = !darkMode" data-label="Toggle Theme" class="nav-item w-full text-left">
       <span class="nav-icon" x-text="darkMode ? '☀️' : '🌙'"></span>
       <span class="nav-label" x-text="darkMode ? 'Light Mode' : 'Dark Mode'"></span>
     </button>
-
-    <!-- User info — click to edit profile -->
-    <button @click="profileModal = true; loadProfile()"
-            data-label="Edit Profile"
+    <button @click="profileModal = true; loadProfile()" data-label="Edit Profile"
             class="nav-item w-full text-left" x-show="userEmail">
       <span class="nav-icon">👤</span>
       <div class="nav-label overflow-hidden">
         <div class="text-xs font-semibold truncate max-w-[160px]" x-text="userEmail"></div>
-        <div class="text-xs text-slate-400 capitalize" x-text="userRole"></div>
+        <div class="text-xs capitalize" style="color:rgba(255,255,255,0.4);" x-text="userRole"></div>
       </div>
     </button>
-
-    <!-- Logout -->
-    <button @click="logout()" data-label="Logout" class="nav-item w-full text-left text-red-400 hover:text-red-300">
+    <button @click="logout()" data-label="Logout" class="nav-item w-full text-left" style="color:rgba(248,113,113,0.8);">
       <span class="nav-icon">🚪</span>
       <span class="nav-label">Logout</span>
     </button>
-
   </div>
 </aside>
 
@@ -305,36 +530,50 @@
 <div class="flex-1 flex flex-col overflow-hidden min-w-0">
 
   <!-- Top bar -->
-  <header class="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 px-6 py-3 flex items-center justify-between shrink-0">
-    <h1 class="text-lg font-semibold text-gray-800 dark:text-gray-100">{% block page_title %}{% endblock %}</h1>
-    <div class="flex items-center gap-4 text-sm text-gray-500 dark:text-gray-400">
-      <!-- Live clock -->
-      <div class="hidden sm:flex items-center gap-1.5 bg-gray-100 dark:bg-gray-800 px-3 py-1.5 rounded-full text-xs font-mono">
+  <header class="shrink-0 px-6 flex items-center justify-between"
+          style="height:60px; background:#fff; border-bottom:1px solid #e8edf2;">
+    <h1 class="text-base font-bold text-gray-800 tracking-tight">{% block page_title %}{% endblock %}</h1>
+    <div class="flex items-center gap-3">
+      <div class="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono text-gray-500"
+           style="background:#f1f5f9; border:1px solid #e2e8f0;">
         🕐 <span id="clock"></span>
       </div>
       <a href="/api/docs" target="_blank"
-         class="hidden sm:flex items-center gap-1 hover:text-blue-500 transition-colors text-xs font-medium">
+         class="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-gray-500 hover:text-blue-600 transition-colors"
+         style="background:#f1f5f9; border:1px solid #e2e8f0;">
         📖 API Docs
       </a>
-      <!-- Status dot -->
-      <div class="flex items-center gap-1.5 text-xs">
-        <span class="w-2 h-2 rounded-full bg-green-400 animate-pulse"></span>
-        <span class="text-green-600 dark:text-green-400 font-medium">Live</span>
+      <div class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold"
+           style="background:#f0fdf4; border:1px solid #bbf7d0; color:#16a34a;">
+        <span class="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse inline-block"></span>
+        Live
       </div>
     </div>
   </header>
+  <style>
+    .dark header { background: #0f172a !important; border-bottom-color: #1e293b !important; }
+    .dark header h1 { color: #f1f5f9; }
+    .dark header .font-mono { background: #1e293b !important; border-color: #334155 !important; color: #94a3b8; }
+    .dark header a { background: #1e293b !important; border-color: #334155 !important; }
+    .dark header a:hover { color: #60a5fa; }
+    .dark header .bg-\[\#f0fdf4\] { background: rgba(34,197,94,0.1) !important; border-color: rgba(34,197,94,0.25) !important; color: #4ade80 !important; }
+  </style>
 
   <!-- Page content -->
-  <main class="flex-1 overflow-auto p-6 bg-slate-100 dark:bg-gray-950">
+  <main class="flex-1 overflow-auto p-6 bg-[#f0f4f8] dark:bg-[#080f1a]">
     {% block content %}{% endblock %}
   </main>
 
   <!-- Footer -->
-  <footer class="shrink-0 border-t border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 px-6 py-2 flex items-center justify-end">
-    <span class="text-xs text-gray-400 dark:text-gray-600 tracking-wide">
-      Powered by <span class="font-semibold text-gray-500 dark:text-gray-400 tracking-widest">STOTH007</span>
+  <footer class="shrink-0 px-6 py-2.5 flex items-center justify-end"
+          style="background:#fff; border-top:1px solid #e8edf2;">
+    <span class="text-xs tracking-wide" style="color:#cbd5e1;">
+      Powered by <span class="font-bold tracking-widest" style="color:#94a3b8;">STOTH007</span>
     </span>
   </footer>
+  <style>
+    .dark footer { background: #0f172a !important; border-top-color: #1e293b !important; }
+  </style>
 </div>
 
 <script>

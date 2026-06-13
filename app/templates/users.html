@@ -4,97 +4,72 @@
 {% block content %}
 <div x-data="userManager()" x-init="load()">
 
-  <!-- Header actions -->
-  <div class="flex items-center justify-between mb-5">
-    <p class="text-sm text-gray-500 dark:text-gray-400">Manage accounts, roles, and permissions.</p>
-    <button @click="openInvite()"
-      class="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium shadow">
-      ＋ Add User
-    </button>
+  <!-- Header -->
+  <div class="flex items-center justify-between mb-4">
+    <p class="text-sm text-gray-400">Manage accounts, roles, and permissions.</p>
+    <button @click="openInvite()" class="btn btn-primary">＋ Add User</button>
   </div>
 
   <!-- Users table -->
-  <div class="bg-white dark:bg-gray-900 rounded-2xl shadow overflow-hidden">
-    <table class="w-full text-sm">
-      <thead class="bg-gray-50 dark:bg-gray-800 border-b dark:border-gray-700">
+  <div class="card overflow-hidden mb-5">
+    <table class="data-table">
+      <thead>
         <tr>
-          <th class="px-5 py-3.5 text-left font-semibold text-gray-600 dark:text-gray-300">User</th>
-          <th class="px-5 py-3.5 text-left font-semibold text-gray-600 dark:text-gray-300">Role</th>
-          <th class="px-5 py-3.5 text-left font-semibold text-gray-600 dark:text-gray-300">Status</th>
-          <th class="px-5 py-3.5 text-left font-semibold text-gray-600 dark:text-gray-300">Verified</th>
-          <th class="px-5 py-3.5 text-right font-semibold text-gray-600 dark:text-gray-300">Actions</th>
+          <th>User</th>
+          <th>Role</th>
+          <th>Status</th>
+          <th>Verified</th>
+          <th class="text-right">Actions</th>
         </tr>
       </thead>
-      <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
+      <tbody>
         <template x-if="loading">
           <template x-for="i in 4" :key="i">
-            <tr><td colspan="5" class="px-5 py-3"><div class="skeleton h-5 w-full rounded"></div></td></tr>
+            <tr><td colspan="5" class="px-4 py-2.5"><div class="skeleton h-4 rounded" :style="`width:${50+i*12}%`"></div></td></tr>
           </template>
         </template>
         <template x-if="!loading && users.length === 0">
-          <tr><td colspan="5" class="px-5 py-10 text-center text-gray-400">No users found</td></tr>
+          <tr><td colspan="5">
+            <div class="empty-state"><div class="empty-state-icon">👥</div><div class="font-medium text-gray-500">No users found</div></div>
+          </td></tr>
         </template>
         <template x-for="u in users" :key="u.id">
-          <tr class="hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors">
-
-            <!-- User info -->
-            <td class="px-5 py-4">
+          <tr>
+            <td>
               <div class="flex items-center gap-3">
                 <div class="w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold text-white shrink-0"
-                     :class="u.role === 'admin' ? 'bg-blue-500' : 'bg-slate-400'">
+                     :style="u.role==='admin' ? 'background:linear-gradient(135deg,#3b82f6,#6366f1)' : 'background:#94a3b8'">
                   <span x-text="u.email[0].toUpperCase()"></span>
                 </div>
                 <div>
-                  <div class="font-medium text-gray-900 dark:text-gray-100" x-text="u.email"></div>
+                  <div class="font-semibold text-sm" x-text="u.email"></div>
                   <div class="text-xs text-gray-400" x-text="u.full_name || 'No name set'"></div>
                 </div>
               </div>
             </td>
-
-            <!-- Role badge + changer -->
-            <td class="px-5 py-4">
-              <select
-                x-model="u.role"
-                @change="changeRole(u)"
-                :class="u.role === 'admin'
-                  ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300 border-blue-200 dark:border-blue-700'
-                  : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-600'"
-                class="border rounded-lg px-2.5 py-1 text-xs font-semibold focus:outline-none cursor-pointer">
+            <td>
+              <select x-model="u.role" @change="changeRole(u)"
+                class="form-select py-1 text-xs font-semibold cursor-pointer"
+                :class="u.role==='admin' ? 'border-blue-300 dark:border-blue-700 text-blue-700 dark:text-blue-300' : ''">
                 <option value="admin">👑 Admin</option>
                 <option value="viewer">👁 Viewer</option>
               </select>
             </td>
-
-            <!-- Active toggle -->
-            <td class="px-5 py-4">
-              <button @click="toggleActive(u)"
-                :class="u.is_active ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' : 'bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400'"
-                class="px-3 py-1 rounded-full text-xs font-medium hover:opacity-80 transition-opacity"
-                x-text="u.is_active ? '✅ Active' : '🚫 Inactive'">
-              </button>
+            <td>
+              <button @click="toggleActive(u)" class="badge cursor-pointer hover:opacity-80 transition-opacity"
+                :class="u.is_active ? 'badge-green' : 'badge-red'"
+                x-text="u.is_active ? '● Active' : '○ Inactive'"></button>
             </td>
-
-            <!-- Verified -->
-            <td class="px-5 py-4">
-              <span :class="u.is_verified ? 'text-green-500' : 'text-gray-400'"
-                    x-text="u.is_verified ? '✔ Verified' : '— Unverified'"
-                    class="text-xs"></span>
+            <td>
+              <span class="badge" :class="u.is_verified ? 'badge-green' : 'badge-gray'"
+                    x-text="u.is_verified ? '✔ Verified' : 'Unverified'"></span>
             </td>
-
-            <!-- Actions -->
-            <td class="px-5 py-4">
-              <div class="flex items-center justify-end gap-2">
-                <button @click="openResetPw(u)"
-                  class="text-xs px-3 py-1.5 rounded-lg border border-gray-200 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
-                  🔑 Reset PW
-                </button>
-                <button @click="deleteUser(u)"
-                  class="text-xs px-3 py-1.5 rounded-lg border border-red-200 dark:border-red-800 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors">
-                  🗑 Delete
-                </button>
+            <td>
+              <div class="flex items-center justify-end gap-1.5">
+                <button @click="openResetPw(u)" class="btn btn-secondary btn-sm">🔑 Reset PW</button>
+                <button @click="deleteUser(u)" class="btn btn-sm" style="background:#fef2f2;color:#dc2626;border:1px solid #fecaca;">🗑</button>
               </div>
             </td>
-
           </tr>
         </template>
       </tbody>
@@ -102,67 +77,64 @@
   </div>
 
   <!-- Stats -->
-  <div class="grid grid-cols-3 gap-4 mt-5">
-    <div class="bg-white dark:bg-gray-900 rounded-xl shadow p-4 text-center">
-      <div class="text-2xl font-bold text-blue-600" x-text="users.length"></div>
-      <div class="text-xs text-gray-500 mt-1">Total Users</div>
+  <div class="grid grid-cols-3 gap-4">
+    <div class="stat-card blue" style="text-align:center;">
+      <div class="stat-value text-blue-600 dark:text-blue-400" x-text="users.length"></div>
+      <div class="stat-label">Total Users</div>
     </div>
-    <div class="bg-white dark:bg-gray-900 rounded-xl shadow p-4 text-center">
-      <div class="text-2xl font-bold text-purple-500" x-text="users.filter(u=>u.role==='admin').length"></div>
-      <div class="text-xs text-gray-500 mt-1">Admins</div>
+    <div class="stat-card" style="text-align:center;">
+      <div class="stat-value text-purple-600 dark:text-purple-400" x-text="users.filter(u=>u.role==='admin').length"></div>
+      <div class="stat-label">Admins</div>
     </div>
-    <div class="bg-white dark:bg-gray-900 rounded-xl shadow p-4 text-center">
-      <div class="text-2xl font-bold text-green-500" x-text="users.filter(u=>u.is_active).length"></div>
-      <div class="text-xs text-gray-500 mt-1">Active</div>
+    <div class="stat-card green" style="text-align:center;">
+      <div class="stat-value text-green-600 dark:text-green-400" x-text="users.filter(u=>u.is_active).length"></div>
+      <div class="stat-label">Active</div>
     </div>
   </div>
 
   <!-- Reset Password Modal -->
-  <div x-show="pwModal" x-cloak class="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+  <div x-show="pwModal" x-cloak class="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50">
     <div class="bg-white dark:bg-gray-900 rounded-2xl shadow-2xl p-6 w-full max-w-sm mx-4" @click.stop>
-      <h3 class="font-semibold text-lg mb-1">Reset Password</h3>
-      <p class="text-sm text-gray-500 mb-4" x-text="'For: ' + (pwUser?.email || '')"></p>
+      <h3 class="font-bold text-base mb-1">Reset Password</h3>
+      <p class="text-xs text-gray-400 mb-4" x-text="'For: ' + (pwUser?.email || '')"></p>
       <form @submit.prevent="submitResetPw()" class="space-y-3">
         <div>
-          <label class="block text-sm font-medium mb-1">New Password</label>
-          <input x-model="newPassword" type="password" minlength="6" required
-                 class="w-full border rounded-lg px-3 py-2 text-sm dark:bg-gray-800 dark:border-gray-600" />
+          <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5">New Password</label>
+          <input x-model="newPassword" type="password" minlength="6" required class="form-input w-full" />
         </div>
-        <div x-show="pwError" class="text-red-500 text-sm" x-text="pwError"></div>
+        <div x-show="pwError" class="text-red-500 text-xs" x-text="pwError"></div>
         <div class="flex gap-3 pt-1">
-          <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium">Save</button>
-          <button type="button" @click="pwModal = false" class="px-4 py-2 rounded-lg text-sm border dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-800">Cancel</button>
+          <button type="submit" class="btn btn-primary flex-1">Save</button>
+          <button type="button" @click="pwModal = false" class="btn btn-secondary">Cancel</button>
         </div>
       </form>
     </div>
   </div>
 
   <!-- Add User Modal -->
-  <div x-show="inviteModal" x-cloak class="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+  <div x-show="inviteModal" x-cloak class="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50">
     <div class="bg-white dark:bg-gray-900 rounded-2xl shadow-2xl p-6 w-full max-w-sm mx-4" @click.stop>
-      <h3 class="font-semibold text-lg mb-4">Add New User</h3>
+      <h3 class="font-bold text-base mb-4">Add New User</h3>
       <form @submit.prevent="submitInvite()" class="space-y-3">
         <div>
-          <label class="block text-sm font-medium mb-1">Email</label>
-          <input x-model="inviteForm.email" type="email" required
-                 class="w-full border rounded-lg px-3 py-2 text-sm dark:bg-gray-800 dark:border-gray-600" />
+          <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5">Email</label>
+          <input x-model="inviteForm.email" type="email" required class="form-input w-full" />
         </div>
         <div>
-          <label class="block text-sm font-medium mb-1">Password</label>
-          <input x-model="inviteForm.password" type="password" minlength="8" required
-                 class="w-full border rounded-lg px-3 py-2 text-sm dark:bg-gray-800 dark:border-gray-600" />
+          <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5">Password</label>
+          <input x-model="inviteForm.password" type="password" minlength="8" required class="form-input w-full" />
         </div>
         <div>
-          <label class="block text-sm font-medium mb-1">Role</label>
-          <select x-model="inviteForm.role" class="w-full border rounded-lg px-3 py-2 text-sm dark:bg-gray-800 dark:border-gray-600">
+          <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5">Role</label>
+          <select x-model="inviteForm.role" class="form-select w-full">
             <option value="viewer">👁 Viewer</option>
             <option value="admin">👑 Admin</option>
           </select>
         </div>
-        <div x-show="inviteError" class="text-red-500 text-sm" x-text="inviteError"></div>
+        <div x-show="inviteError" class="text-red-500 text-xs" x-text="inviteError"></div>
         <div class="flex gap-3 pt-1">
-          <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium">Create User</button>
-          <button type="button" @click="inviteModal = false" class="px-4 py-2 rounded-lg text-sm border dark:border-gray-600">Cancel</button>
+          <button type="submit" class="btn btn-primary flex-1">Create User</button>
+          <button type="button" @click="inviteModal = false" class="btn btn-secondary">Cancel</button>
         </div>
       </form>
     </div>
@@ -170,8 +142,8 @@
 
   <!-- Toast -->
   <div x-show="toast" x-cloak
-       class="fixed bottom-5 right-5 bg-gray-900 dark:bg-gray-700 text-white px-4 py-3 rounded-xl shadow-lg text-sm flex items-center gap-2"
-       x-text="toast"></div>
+       class="fixed bottom-5 right-5 bg-gray-900 text-white px-4 py-3 rounded-xl shadow-2xl text-sm font-medium"
+       style="z-index:9999;" x-text="toast"></div>
 </div>
 
 <script>

@@ -4,24 +4,25 @@
 {% block content %}
 <div x-data="logList()" x-init="load(); startAutoRefresh()">
 
-  <!-- Auto-ping status bar -->
-  <div class="bg-white dark:bg-gray-900 rounded-2xl shadow p-4 mb-4 flex flex-wrap items-center gap-4">
-    <div class="flex items-center gap-3">
-      <span class="text-sm font-medium text-gray-700 dark:text-gray-300">Auto Ping</span>
+  <!-- Auto-ping control bar -->
+  <div class="card p-4 mb-4 flex flex-wrap items-center gap-4">
+    <!-- Toggle -->
+    <div class="flex items-center gap-2.5">
+      <span class="text-sm font-semibold text-gray-600 dark:text-gray-300">Auto Ping</span>
       <button @click="toggleScheduler()"
-        :class="schedulerOn ? 'bg-green-500 hover:bg-green-600' : 'bg-gray-300 hover:bg-gray-400 dark:bg-gray-600 dark:hover:bg-gray-500'"
-        class="relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none shrink-0">
-        <span :class="schedulerOn ? 'translate-x-6' : 'translate-x-1'"
-              class="inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform duration-200"></span>
+        class="toggle-track"
+        :class="schedulerOn ? 'bg-green-500' : 'bg-gray-300 dark:bg-gray-600'">
+        <span class="toggle-thumb" :class="schedulerOn ? 'translate-x-[18px]' : ''"></span>
       </button>
-      <span class="text-sm font-semibold" :class="schedulerOn ? 'text-green-600' : 'text-gray-400'"
+      <span class="text-xs font-semibold px-2 py-0.5 rounded-full"
+            :class="schedulerOn ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' : 'bg-gray-100 text-gray-400 dark:bg-gray-800'"
             x-text="schedulerOn ? '● Running' : '○ Paused'"></span>
     </div>
 
+    <!-- Interval -->
     <div class="flex items-center gap-2 text-sm">
-      <span class="text-gray-500">Every</span>
-      <select x-model="pingInterval" @change="updateInterval()"
-              class="border rounded-lg px-2.5 py-1.5 text-sm dark:bg-gray-800 dark:border-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500">
+      <span class="text-gray-400">Every</span>
+      <select x-model="pingInterval" @change="updateInterval()" class="form-select py-1.5">
         <option value="10">10 sec</option>
         <option value="30">30 sec</option>
         <option value="60">1 min</option>
@@ -33,86 +34,71 @@
       </select>
     </div>
 
-    <button @click="triggerNow()" :disabled="pinging"
-            class="flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white px-3.5 py-1.5 rounded-lg text-sm font-medium transition-colors">
+    <!-- Ping now -->
+    <button @click="triggerNow()" :disabled="pinging" class="btn btn-primary" :class="pinging ? 'opacity-60' : ''">
       <span x-show="!pinging">⚡</span>
-      <span x-show="pinging" class="animate-spin">⏳</span>
+      <span x-show="pinging" class="animate-spin inline-block">⏳</span>
       <span x-text="pinging ? 'Pinging…' : 'Ping Now'"></span>
     </button>
 
     <!-- Next run countdown -->
     <div x-show="schedulerOn && nextRun"
-         class="flex items-center gap-1.5 text-xs bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 px-3 py-1.5 rounded-lg">
-      <span class="text-green-500">⏰</span>
-      <span class="text-green-700 dark:text-green-400">Next ping: <strong x-text="nextRunLabel"></strong></span>
+         class="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg"
+         style="background:#f0fdf4;border:1px solid #bbf7d0;color:#15803d;">
+      ⏰ Next ping: <strong x-text="nextRunLabel"></strong>
     </div>
 
     <div class="flex-1"></div>
 
+    <!-- Auto-refresh indicator -->
     <div class="flex items-center gap-1.5 text-xs text-gray-400">
-      <span class="w-2 h-2 rounded-full" :class="autoRefresh ? 'bg-green-400 animate-pulse' : 'bg-gray-300'"></span>
-      <span x-text="autoRefresh ? 'Auto-refresh ON' : 'Auto-refresh OFF'"></span>
-      <button @click="autoRefresh = !autoRefresh" class="ml-1 text-blue-500 hover:underline">
-        <span x-text="autoRefresh ? 'Pause' : 'Resume'"></span>
-      </button>
+      <span class="w-1.5 h-1.5 rounded-full inline-block" :class="autoRefresh ? 'bg-green-400 animate-pulse' : 'bg-gray-300'"></span>
+      <span x-text="autoRefresh ? 'Live' : 'Paused'"></span>
+      <button @click="autoRefresh = !autoRefresh" class="text-blue-500 hover:underline ml-0.5"
+              x-text="autoRefresh ? 'Pause' : 'Resume'"></button>
     </div>
   </div>
 
-  <!-- Filters -->
-  <div class="flex flex-wrap gap-3 mb-4">
+  <!-- Filters + Clear Logs -->
+  <div class="toolbar">
     <input x-model="search" @input.debounce.400ms="page=1; load()" type="text"
-           placeholder="🔍 Search name or IP…"
-           class="border rounded-lg px-3 py-2 text-sm dark:bg-gray-900 dark:border-gray-700 w-52 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+           placeholder="🔍 Search name or IP…" class="form-input w-48" />
     <input x-model="deviceId" @input.debounce.500ms="page=1; load()" type="number"
-           placeholder="Device ID…"
-           class="border rounded-lg px-3 py-2 text-sm dark:bg-gray-900 dark:border-gray-700 w-32 focus:outline-none focus:ring-2 focus:ring-blue-500" />
-    <select x-model="status" @change="page=1; load()"
-            class="border rounded-lg px-3 py-2 text-sm dark:bg-gray-900 dark:border-gray-700">
+           placeholder="Device ID…" class="form-input w-28" />
+    <select x-model="status" @change="page=1; load()" class="form-select">
       <option value="">All status</option>
       <option value="online">🟢 Online</option>
       <option value="offline">🔴 Offline</option>
       <option value="timeout">🟡 Timeout</option>
     </select>
-    <input x-model="dateFrom" @change="page=1; load()" type="datetime-local"
-           class="border rounded-lg px-3 py-2 text-sm dark:bg-gray-900 dark:border-gray-700" />
-    <input x-model="dateTo" @change="page=1; load()" type="datetime-local"
-           class="border rounded-lg px-3 py-2 text-sm dark:bg-gray-900 dark:border-gray-700" />
-
+    <input x-model="dateFrom" @change="page=1; load()" type="datetime-local" class="form-input text-xs" />
+    <input x-model="dateTo" @change="page=1; load()" type="datetime-local" class="form-input text-xs" />
     <button x-show="search||deviceId||status||dateFrom||dateTo"
             @click="search=''; deviceId=''; status=''; dateFrom=''; dateTo=''; page=1; load()"
-            class="text-xs text-gray-400 hover:text-red-500 px-2">✕ Clear</button>
-
+            class="text-xs text-gray-400 hover:text-red-500 px-1.5">✕ Clear</button>
     <div class="flex-1"></div>
 
     <!-- Clear Logs dropdown -->
     <div x-data="{ open: false }" class="relative">
-      <button @click="open = !open"
-              class="flex items-center gap-1.5 bg-red-500 hover:bg-red-600 text-white px-3.5 py-2 rounded-lg text-sm font-medium">
-        🗑 Clear Logs <span class="text-xs opacity-75">▾</span>
+      <button @click="open = !open" class="btn btn-sm" style="background:#fef2f2;color:#dc2626;border:1px solid #fecaca;">
+        🗑 Clear Logs ▾
       </button>
       <div x-show="open" @click.outside="open = false" x-cloak
-           class="absolute right-0 mt-2 w-52 bg-white dark:bg-gray-900 border dark:border-gray-700 rounded-xl shadow-xl z-20 py-1 text-sm overflow-hidden">
+           class="absolute right-0 mt-2 w-52 bg-white dark:bg-gray-900 rounded-xl shadow-2xl z-20 py-1.5 text-sm overflow-hidden"
+           style="border:1px solid #e2e8f0;">
         <button @click="clearLogs(null, null); open=false"
-                class="w-full text-left px-4 py-2.5 hover:bg-red-50 dark:hover:bg-red-900/20 text-red-600 font-medium">
+                class="w-full text-left px-4 py-2.5 hover:bg-red-50 dark:hover:bg-red-900/20 text-red-600 font-semibold">
           🗑 Clear ALL logs
         </button>
-        <div class="border-t dark:border-gray-800 my-1"></div>
-        <button @click="clearLogs(null, 1); open=false"
-                class="w-full text-left px-4 py-2.5 hover:bg-gray-50 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300">
-          Older than 1 day
-        </button>
-        <button @click="clearLogs(null, 7); open=false"
-                class="w-full text-left px-4 py-2.5 hover:bg-gray-50 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300">
-          Older than 7 days
-        </button>
-        <button @click="clearLogs(null, 30); open=false"
-                class="w-full text-left px-4 py-2.5 hover:bg-gray-50 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300">
-          Older than 30 days
-        </button>
+        <div style="border-top:1px solid #f1f5f9;" class="my-1"></div>
+        <button @click="clearLogs(null, 1); open=false" class="w-full text-left px-4 py-2.5 hover:bg-gray-50 dark:hover:bg-gray-800 text-gray-600 dark:text-gray-300">Older than 1 day</button>
+        <button @click="clearLogs(null, 7); open=false" class="w-full text-left px-4 py-2.5 hover:bg-gray-50 dark:hover:bg-gray-800 text-gray-600 dark:text-gray-300">Older than 7 days</button>
+        <button @click="clearLogs(null, 30); open=false" class="w-full text-left px-4 py-2.5 hover:bg-gray-50 dark:hover:bg-gray-800 text-gray-600 dark:text-gray-300">Older than 30 days</button>
         <template x-if="deviceId">
-          <div class="border-t dark:border-gray-800 my-1">
+          <div>
+            <div style="border-top:1px solid #f1f5f9;" class="my-1"></div>
             <button @click="clearLogs(deviceId, null); open=false"
-                    class="w-full text-left px-4 py-2.5 hover:bg-gray-50 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300">
+                    class="w-full text-left px-4 py-2.5 hover:bg-gray-50 dark:hover:bg-gray-800 text-gray-600 dark:text-gray-300">
               Clear device #<span x-text="deviceId"></span> logs
             </button>
           </div>
@@ -121,131 +107,105 @@
     </div>
   </div>
 
-  <!-- Summary bar -->
+  <!-- Summary mini-cards -->
   <div x-show="logs.length > 0" class="grid grid-cols-3 gap-3 mb-4">
-    <div class="bg-white dark:bg-gray-900 rounded-xl p-3 flex items-center gap-3 shadow-sm">
-      <span class="text-2xl">🟢</span>
-      <div>
-        <div class="font-bold text-green-600 text-lg" x-text="logs.filter(l=>l.status==='online').length"></div>
-        <div class="text-xs text-gray-400">Online</div>
-      </div>
-    </div>
-    <div class="bg-white dark:bg-gray-900 rounded-xl p-3 flex items-center gap-3 shadow-sm">
-      <span class="text-2xl">🔴</span>
-      <div>
-        <div class="font-bold text-red-500 text-lg" x-text="logs.filter(l=>l.status==='offline').length"></div>
-        <div class="text-xs text-gray-400">Offline</div>
-      </div>
-    </div>
-    <div class="bg-white dark:bg-gray-900 rounded-xl p-3 flex items-center gap-3 shadow-sm">
-      <span class="text-2xl">📊</span>
-      <div>
-        <div class="font-bold text-blue-500 text-lg"
-             x-text="logs.filter(l=>l.response_ms).length ? (logs.filter(l=>l.response_ms).reduce((a,l)=>a+l.response_ms,0) / logs.filter(l=>l.response_ms).length).toFixed(1)+'ms' : '—'">
+    <div class="stat-card green" style="padding:14px;">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl flex items-center justify-center text-base" style="background:rgba(34,197,94,0.12);">🟢</div>
+        <div>
+          <div class="stat-value text-green-600 dark:text-green-400" style="font-size:1.5rem;" x-text="logs.filter(l=>l.status==='online').length"></div>
+          <div class="stat-label">Online</div>
         </div>
-        <div class="text-xs text-gray-400">Avg Response</div>
+      </div>
+    </div>
+    <div class="stat-card red" style="padding:14px;">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl flex items-center justify-center text-base" style="background:rgba(239,68,68,0.12);">🔴</div>
+        <div>
+          <div class="stat-value text-red-500" style="font-size:1.5rem;" x-text="logs.filter(l=>l.status==='offline').length"></div>
+          <div class="stat-label">Offline</div>
+        </div>
+      </div>
+    </div>
+    <div class="stat-card blue" style="padding:14px;">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl flex items-center justify-center text-base" style="background:rgba(59,130,246,0.12);">⚡</div>
+        <div>
+          <div class="stat-value text-blue-600 dark:text-blue-400" style="font-size:1.5rem;"
+               x-text="logs.filter(l=>l.response_ms).length ? (logs.filter(l=>l.response_ms).reduce((a,l)=>a+l.response_ms,0)/logs.filter(l=>l.response_ms).length).toFixed(1)+'ms' : '—'"></div>
+          <div class="stat-label">Avg Response</div>
+        </div>
       </div>
     </div>
   </div>
 
   <!-- Table -->
-  <div class="bg-white dark:bg-gray-900 rounded-2xl shadow overflow-hidden">
-    <table class="w-full text-sm">
-      <thead class="bg-gray-50 dark:bg-gray-800 border-b dark:border-gray-700">
+  <div class="card overflow-x-auto">
+    <table class="data-table">
+      <thead>
         <tr>
-          <th class="px-4 py-3 text-left font-semibold text-gray-600 dark:text-gray-300 whitespace-nowrap">Time</th>
-          <th class="px-4 py-3 text-left font-semibold text-gray-600 dark:text-gray-300">Device</th>
-          <th class="px-4 py-3 text-left font-semibold text-gray-600 dark:text-gray-300">IP</th>
-          <th class="px-4 py-3 text-left font-semibold text-gray-600 dark:text-gray-300 hidden md:table-cell">Type</th>
-          <th class="px-4 py-3 text-left font-semibold text-gray-600 dark:text-gray-300 hidden lg:table-cell">Location</th>
-          <th class="px-4 py-3 text-left font-semibold text-gray-600 dark:text-gray-300">Status</th>
-          <th class="px-4 py-3 text-left font-semibold text-gray-600 dark:text-gray-300">Response</th>
-          <th class="px-4 py-3 text-left font-semibold text-gray-600 dark:text-gray-300 hidden xl:table-cell">Error</th>
+          <th>Time</th>
+          <th>Device</th>
+          <th>IP</th>
+          <th class="hidden md:table-cell">Type</th>
+          <th class="hidden lg:table-cell">Location</th>
+          <th>Status</th>
+          <th>Response</th>
+          <th class="hidden xl:table-cell">Error</th>
         </tr>
       </thead>
-      <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
-        <!-- Skeleton rows while loading -->
+      <tbody>
         <template x-if="loading">
           <template x-for="i in 8" :key="i">
-            <tr>
-              <td colspan="8" class="px-4 py-3">
-                <div class="skeleton h-4 rounded" :style="`width: ${75 + (i % 3) * 8}%`"></div>
-              </td>
-            </tr>
+            <tr><td colspan="8" class="px-4 py-2.5">
+              <div class="skeleton h-4 rounded" :style="`width:${65+(i%4)*9}%`"></div>
+            </td></tr>
           </template>
         </template>
         <template x-if="!loading && logs.length === 0">
-          <tr>
-            <td colspan="8" class="px-4 py-12 text-center">
-              <div class="text-4xl mb-2">📋</div>
-              <div class="text-gray-400">No logs found</div>
-            </td>
-          </tr>
+          <tr><td colspan="8">
+            <div class="empty-state">
+              <div class="empty-state-icon">📋</div>
+              <div class="font-medium text-gray-500">No logs found</div>
+              <div class="text-xs text-gray-400">Try adjusting your filters</div>
+            </div>
+          </td></tr>
         </template>
         <template x-for="l in logs" :key="l.id">
-          <tr class="hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors group">
-
-            <!-- Time -->
-            <td class="px-4 py-3 whitespace-nowrap">
-              <div class="text-xs text-gray-500" x-text="formatDate(l.timestamp)"></div>
+          <tr>
+            <td class="whitespace-nowrap">
+              <span class="text-xs text-gray-500 font-mono" x-text="formatDate(l.timestamp)"></span>
             </td>
-
-            <!-- Device name -->
-            <td class="px-4 py-3">
-              <a :href="'/devices/' + l.device_id"
-                 class="font-medium text-blue-600 hover:underline" x-text="l.device_name"></a>
+            <td>
+              <a :href="'/devices/' + l.device_id" class="font-semibold text-blue-600 dark:text-blue-400 hover:underline text-sm" x-text="l.device_name"></a>
               <div class="text-xs text-gray-400">#<span x-text="l.device_id"></span></div>
             </td>
-
-            <!-- IP -->
-            <td class="px-4 py-3">
-              <span class="font-mono text-xs bg-gray-100 dark:bg-gray-700 px-2 py-0.5 rounded"
-                    x-text="l.device_ip"></span>
+            <td><span class="ip-chip" x-text="l.device_ip"></span></td>
+            <td class="hidden md:table-cell">
+              <span class="badge badge-blue text-xs" x-text="l.device_type?.replace(/_/g,' ') || '—'"></span>
             </td>
-
-            <!-- Type -->
-            <td class="px-4 py-3 hidden md:table-cell">
-              <span class="text-xs text-gray-500 capitalize" x-text="l.device_type?.replace(/_/g,' ') || '—'"></span>
-            </td>
-
-            <!-- Location -->
-            <td class="px-4 py-3 hidden lg:table-cell">
-              <span class="text-xs text-gray-500" x-text="l.device_location || '—'"></span>
-            </td>
-
-            <!-- Status -->
-            <td class="px-4 py-3">
-              <span :class="{
-                'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400': l.status === 'online',
-                'bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400': l.status === 'offline',
-                'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400': l.status === 'timeout'
-              }" class="px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap">
-                <span x-text="l.status === 'online' ? '🟢 Online' : l.status === 'offline' ? '🔴 Offline' : '🟡 Timeout'"></span>
+            <td class="hidden lg:table-cell text-xs text-gray-500" x-text="l.device_location || '—'"></td>
+            <td>
+              <span class="badge"
+                :class="l.status==='online' ? 'badge-green' : l.status==='offline' ? 'badge-red' : 'badge-yellow'">
+                <span class="status-dot" :class="l.status==='online' ? 'online' : l.status==='offline' ? 'offline' : 'unknown'"></span>
+                <span x-text="l.status==='online' ? 'Online' : l.status==='offline' ? 'Offline' : 'Timeout'"></span>
               </span>
             </td>
-
-            <!-- Response -->
-            <td class="px-4 py-3">
+            <td>
               <template x-if="l.response_ms">
-                <div class="flex items-center gap-1.5">
-                  <div class="w-16 h-1.5 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
-                    <div class="h-full rounded-full"
-                         :class="l.response_ms < 50 ? 'bg-green-500' : l.response_ms < 200 ? 'bg-yellow-400' : 'bg-red-500'"
-                         :style="`width: ${Math.min(100, l.response_ms / 5)}%`"></div>
+                <div class="flex items-center gap-2">
+                  <div class="resp-bar-track">
+                    <div class="resp-bar-fill" :style="`width:${Math.min(100,l.response_ms/5)}%`"></div>
                   </div>
-                  <span class="text-xs font-mono" x-text="l.response_ms.toFixed(1) + 'ms'"></span>
+                  <span class="text-xs font-mono text-gray-600 dark:text-gray-300" x-text="l.response_ms.toFixed(1)+'ms'"></span>
                 </div>
               </template>
-              <template x-if="!l.response_ms">
-                <span class="text-gray-400 text-xs">—</span>
-              </template>
+              <template x-if="!l.response_ms"><span class="text-gray-300 text-xs">—</span></template>
             </td>
-
-            <!-- Error -->
-            <td class="px-4 py-3 hidden xl:table-cell">
+            <td class="hidden xl:table-cell">
               <span class="text-xs text-red-400 truncate max-w-[180px] block" x-text="l.error_msg || ''"></span>
             </td>
-
           </tr>
         </template>
       </tbody>
@@ -253,29 +213,22 @@
   </div>
 
   <!-- Pagination -->
-  <div class="flex items-center justify-between mt-4">
-    <span class="text-sm text-gray-500">
+  <div class="flex items-center justify-between mt-3">
+    <span class="text-xs text-gray-400">
       <span x-text="pagination.total ?? 0"></span> total logs
-      <span x-show="search || status || deviceId" class="text-blue-500">(filtered)</span>
+      <span x-show="search||status||deviceId" class="text-blue-400">(filtered)</span>
     </span>
-    <div class="flex items-center gap-2">
-      <button @click="prevPage()" :disabled="page <= 1"
-              class="px-3 py-1.5 border dark:border-gray-700 rounded-lg text-sm disabled:opacity-40 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
-        ← Prev
-      </button>
-      <span class="px-3 py-1.5 text-sm text-gray-600 dark:text-gray-400"
-            x-text="`${page} / ${pagination.total_pages || 1}`"></span>
-      <button @click="nextPage()" :disabled="page >= pagination.total_pages"
-              class="px-3 py-1.5 border dark:border-gray-700 rounded-lg text-sm disabled:opacity-40 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
-        Next →
-      </button>
+    <div class="flex items-center gap-1.5">
+      <button @click="prevPage()" :disabled="page<=1" class="page-btn" :class="page<=1?'opacity-40 cursor-not-allowed':''">‹</button>
+      <span class="text-xs text-gray-500 px-2" x-text="`${page} / ${pagination.total_pages || 1}`"></span>
+      <button @click="nextPage()" :disabled="page>=pagination.total_pages" class="page-btn" :class="page>=pagination.total_pages?'opacity-40 cursor-not-allowed':''">›</button>
     </div>
   </div>
 
   <!-- Toast -->
   <div x-show="toast" x-cloak
-       class="fixed bottom-5 right-5 bg-gray-900 dark:bg-gray-700 text-white px-4 py-3 rounded-xl shadow-lg text-sm"
-       x-text="toast"></div>
+       class="fixed bottom-5 right-5 bg-gray-900 text-white px-4 py-3 rounded-xl shadow-2xl text-sm font-medium"
+       style="z-index:9999;" x-text="toast"></div>
 </div>
 
 <script>
