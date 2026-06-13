@@ -154,7 +154,7 @@
             <td>
               <a :href="'/devices/'+l.device_id"
                  style="font-size:13px;color:#209cee;text-decoration:none;" x-text="l.device_name"></a>
-              <div style="font-size:11px;color:#adafbc;">#<span x-text="l.device_id"></span></div>
+              <div style="font-size:12px;color:#adafbc;">#<span x-text="l.device_id"></span></div>
             </td>
             <td><span class="ip-chip" x-text="l.device_ip"></span></td>
             <td class="hidden md:table-cell">
@@ -186,7 +186,7 @@
               </template>
             </td>
             <td class="hidden xl:table-cell">
-              <span style="font-size:11px;color:#e76e55;" x-text="l.error_msg||''"></span>
+              <span style="font-size:13px;color:#e76e55;" x-text="l.error_msg||''"></span>
             </td>
           </tr>
         </template>

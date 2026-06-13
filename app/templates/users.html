@@ -40,7 +40,7 @@
             <!-- Avatar + email -->
             <td>
               <div style="display:flex;align-items:center;gap:10px;">
-                <div style="width:32px;height:32px;display:flex;align-items:center;justify-content:center;font-size:26px;color:#fff;border:3px solid #000;box-shadow:2px 2px 0 #000;flex-shrink:0;"
+                <div style="width:32px;height:32px;display:flex;align-items:center;justify-content:center;font-size:15px;color:#fff;border:3px solid #000;box-shadow:2px 2px 0 #000;flex-shrink:0;"
                      :style="u.role==='admin' ? 'background:#209cee;' : 'background:#adafbc;'"
                      x-text="u.email[0].toUpperCase()"></div>
                 <div>
@@ -51,8 +51,8 @@
             </td>
             <!-- Role -->
             <td>
-              <div class="nes-select">
-                <select x-model="u.role" @change="changeRole(u)" style="font-size:12px;">
+              <div class="nes-select" style="width:110px;">
+                <select x-model="u.role" @change="changeRole(u)" style="font-size:12px;width:100%;">
                   <option value="admin">★ ADMIN</option>
                   <option value="viewer">○ VIEWER</option>
                 </select>
