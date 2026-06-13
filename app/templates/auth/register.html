@@ -1,62 +1,69 @@
 {% extends "base.html" %}
 {% block title %}Register — {{ app_name }}{% endblock %}
 {% block page_title %}{% endblock %}
+{% block sidebar %}{% endblock %}
+{% block topbar %}{% endblock %}
+{% block footer %}{% endblock %}
+
 {% block content %}
+<style>#page-main { padding: 0 !important; background: transparent !important; }</style>
+<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;"
+     :style="darkMode ? 'background:#212529;' : 'background:#e8e0d0;'">
 
-<!-- Dark mode toggle -->
-<div style="position:fixed;top:16px;right:16px;z-index:100;">
-  <button @click="darkMode = !darkMode" class="nes-btn btn-sm"
-          x-text="darkMode ? '☀ LIGHT' : '● DARK'"></button>
-</div>
+  <!-- Dark mode toggle -->
+  <div style="position:fixed;top:16px;right:16px;z-index:100;">
+    <button @click="darkMode = !darkMode" class="nes-btn"
+            style="font-size:8px;"
+            x-text="darkMode ? '☀ LIGHT' : '● DARK'"></button>
+  </div>
 
-<div style="display:flex;align-items:center;justify-content:center;min-height:60vh;">
-  <div style="width:100%;max-width:400px;" x-data="registerForm()">
+  <div style="width:100%;max-width:420px;" x-data="registerForm()">
 
     <!-- Title -->
-    <div style="text-align:center;margin-bottom:24px;">
-      <div style="font-size:32px;margin-bottom:10px;">🌐</div>
-      <div style="font-family:'Press Start 2P',cursive;font-size:11px;color:#209cee;text-shadow:3px 3px 0 #000;margin-bottom:6px;">
+    <div style="text-align:center;margin-bottom:28px;">
+      <div style="font-size:40px;margin-bottom:12px;">🌐</div>
+      <div style="font-family:'Press Start 2P',cursive;font-size:14px;color:#209cee;text-shadow:3px 3px 0 #000;margin-bottom:8px;">
         {{ app_name }}
       </div>
-      <div style="font-family:'Press Start 2P',cursive;font-size:6px;color:#adafbc;">
+      <div style="font-family:'Press Start 2P',cursive;font-size:8px;color:#adafbc;">
         CREATE NEW PLAYER
       </div>
     </div>
 
     <!-- Register container -->
-    <div class="nes-container with-title">
-      <p class="title" style="font-size:8px;">NEW PLAYER</p>
+    <div class="nes-container with-title" style="background:#fff;">
+      <p class="title" style="font-size:10px;">NEW PLAYER</p>
 
-      <form @submit.prevent="register()" style="display:flex;flex-direction:column;gap:14px;">
+      <form @submit.prevent="register()" style="display:flex;flex-direction:column;gap:18px;">
         <div>
-          <label class="retro-label">EMAIL ADDRESS</label>
+          <label class="retro-label" style="font-size:8px;">EMAIL ADDRESS</label>
           <input x-model="email" type="email" required autofocus
-                 class="nes-input" style="width:100%;" placeholder="PLAYER@EMAIL.COM" />
+                 class="nes-input" style="width:100%;font-size:9px;" placeholder="PLAYER@EMAIL.COM" />
         </div>
         <div>
-          <label class="retro-label">PASSWORD</label>
+          <label class="retro-label" style="font-size:8px;">PASSWORD</label>
           <input x-model="password" type="password" required minlength="8"
-                 class="nes-input" style="width:100%;" placeholder="MIN 8 CHARS" />
+                 class="nes-input" style="width:100%;font-size:9px;" placeholder="MIN 8 CHARS" />
         </div>
         <div>
-          <label class="retro-label">CONFIRM PASSWORD</label>
+          <label class="retro-label" style="font-size:8px;">CONFIRM PASSWORD</label>
           <input x-model="confirm" type="password" required
-                 class="nes-input" style="width:100%;" placeholder="REPEAT PASSWORD" />
+                 class="nes-input" style="width:100%;font-size:9px;" placeholder="REPEAT PASSWORD" />
         </div>
 
         <div x-show="error"
-             style="font-size:6px;color:#e76e55;padding:8px;border:2px solid #e76e55;background:#fff0f0;line-height:2;"
+             style="font-size:8px;color:#e76e55;padding:10px;border:3px solid #e76e55;background:#fff0f0;line-height:2;"
              x-text="'✕ ' + error"></div>
         <div x-show="success"
-             style="font-size:6px;color:#4a8a00;padding:8px;border:2px solid #92cc41;background:#f0ffe0;line-height:2;"
+             style="font-size:8px;color:#4a8a00;padding:10px;border:3px solid #92cc41;background:#f0ffe0;line-height:2;"
              x-text="'✓ ' + success"></div>
 
-        <button type="submit" class="nes-btn is-success" style="width:100%;">
+        <button type="submit" class="nes-btn is-success" style="width:100%;font-size:10px;padding:14px;">
           ► CREATE PLAYER
         </button>
       </form>
 
-      <p style="text-align:center;font-size:6px;margin-top:14px;color:#adafbc;">
+      <p style="text-align:center;font-size:8px;margin-top:16px;color:#adafbc;">
         HAVE ACCOUNT?
         <a href="/login" style="color:#209cee;text-decoration:none;"> [LOGIN]</a>
       </p>
@@ -65,9 +72,9 @@
   </div>
 </div>
 
-<!-- Branding -->
+<!-- Branding footer -->
 <div style="position:fixed;bottom:12px;left:0;right:0;text-align:center;pointer-events:none;">
-  <span style="font-family:'Press Start 2P',cursive;font-size:6px;color:#adafbc;">
+  <span style="font-family:'Press Start 2P',cursive;font-size:7px;color:#adafbc;">
     POWERED BY <span style="color:#209cee;">STOTH007</span>
     <span class="blink" style="color:#e76e55;">_</span>
   </span>

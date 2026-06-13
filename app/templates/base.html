@@ -691,6 +691,7 @@
   <div id="page-progress-bar"></div>
 </div>
 
+{% block sidebar %}
 <!-- Sidebar -->
 <aside
   id="sidebar"
@@ -797,10 +798,12 @@
     </button>
   </div>
 </aside>
+{% endblock %}
 
 <!-- Main Content -->
 <div id="main-content">
 
+  {% block topbar %}
   <!-- Top Bar -->
   <div id="topbar">
     <h1>{% block page_title %}{% endblock %}</h1>
@@ -818,18 +821,21 @@
       </div>
     </div>
   </div>
+  {% endblock %}
 
   <!-- Page Content -->
   <main id="page-main">
     {% block content %}{% endblock %}
   </main>
 
+  {% block footer %}
   <!-- Footer -->
   <div id="footer">
     <span>POWERED BY <span style="color:#209cee;">STOTH007</span>
       <span class="blink" style="color:#e76e55;">_</span>
     </span>
   </div>
+  {% endblock %}
 </div>
 
 <script>
