@@ -6,19 +6,18 @@
 {% block footer %}{% endblock %}
 
 {% block content %}
-<style>#page-main { padding: 0 !important; background: transparent !important; }</style>
-<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;background:#e8e0d0;padding:20px;"
-     :class="darkMode ? 'dark-bg' : ''"
-     :style="darkMode ? 'background:#212529;' : 'background:#e8e0d0;'">
+<style>
+  #page-main { padding: 0 !important; background: transparent !important; display:flex !important; align-items:center !important; justify-content:center !important; min-height:100vh !important; }
+  #main-content { display:flex !important; flex-direction:column !important; flex:1 !important; }
+</style>
+<!-- Dark mode toggle -->
+<div style="position:fixed;top:16px;right:16px;z-index:100;">
+  <button @click="darkMode = !darkMode" class="nes-btn"
+          style="font-size:8px;"
+          x-text="darkMode ? '☀ LIGHT' : '● DARK'"></button>
+</div>
 
-  <!-- Dark mode toggle -->
-  <div style="position:fixed;top:16px;right:16px;z-index:100;">
-    <button @click="darkMode = !darkMode" class="nes-btn"
-            style="font-size:8px;"
-            x-text="darkMode ? '☀ LIGHT' : '● DARK'"></button>
-  </div>
-
-  <div style="width:100%;max-width:420px;" x-data="loginForm()">
+<div style="width:100%;max-width:420px;padding:20px;" x-data="loginForm()">
 
     <!-- Title -->
     <div style="text-align:center;margin-bottom:28px;">
@@ -76,7 +75,6 @@
       </p>
     </div>
 
-  </div>
 </div>
 
 <!-- Branding footer -->
