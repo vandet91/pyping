@@ -95,9 +95,23 @@
 
     * { image-rendering: pixelated; box-sizing: border-box; }
 
+    /* ── SIZE SCALE ──────────────────────────
+       xs: 11px  sm: 12px  base: 14px
+       md: 15px  lg: 17px  xl: 20px  2xl: 26px
+    ─────────────────────────────────────────*/
+    :root {
+      --fs-xs:   11px;
+      --fs-sm:   12px;
+      --fs-base: 14px;
+      --fs-md:   15px;
+      --fs-lg:   17px;
+      --fs-xl:   20px;
+      --fs-2xl:  26px;
+    }
+
     body {
       font-family: 'Segoe UI', Arial, sans-serif !important;
-      font-size: 13px;
+      font-size: var(--fs-base);
       line-height: 1.6;
       background: #e8e0d0;
       color: #212529;
@@ -117,6 +131,54 @@
     input, select, button, label, td, th, p, span, div, a, h1, h2, h3 {
       font-family: 'Segoe UI', Arial, sans-serif !important;
     }
+
+    /* ── GLOBAL SIZE NORMALIZATION ───────────
+       Override the scattered inline px values
+       so everything reads at the right scale.
+    ─────────────────────────────────────────*/
+    /* NES buttons */
+    .nes-btn                     { font-size: var(--fs-base) !important; }
+    .nes-btn.btn-sm              { font-size: var(--fs-sm)   !important; }
+    .nes-btn.btn-xs              { font-size: var(--fs-xs)   !important; }
+
+    /* Inputs & selects */
+    .nes-input, .nes-select select,
+    input, select                { font-size: var(--fs-base) !important; }
+
+    /* NES container titles */
+    .nes-container.with-title > .title { font-size: var(--fs-md) !important; }
+
+    /* Tables */
+    .retro-table                 { font-size: var(--fs-base); }
+    .retro-table thead th        { font-size: var(--fs-sm) !important; }
+    .retro-table tbody td        { font-size: var(--fs-base); }
+
+    /* Badges */
+    .retro-badge                 { font-size: var(--fs-xs) !important; }
+
+    /* Stat cards */
+    .stat-box .stat-value        { font-size: var(--fs-2xl) !important; }
+    .stat-box .stat-label        { font-size: var(--fs-xs)  !important; }
+
+    /* Topbar */
+    #topbar h1                   { font-size: var(--fs-lg)  !important; }
+    .topbar-chip                 { font-size: var(--fs-xs)  !important; }
+
+    /* Page title (block) */
+    .retro-section-title         { font-size: var(--fs-lg)  !important; }
+
+    /* Labels */
+    .retro-label                 { font-size: var(--fs-sm)  !important; }
+
+    /* Sidebar */
+    .nav-item                    { font-size: var(--fs-sm)  !important; }
+    .nav-section-label           { font-size: var(--fs-xs)  !important; }
+    .sidebar-logo-title          { font-size: var(--fs-md)  !important; }
+    .sidebar-logo-sub            { font-size: var(--fs-xs)  !important; }
+
+    /* Toolbar / misc small text */
+    .retro-empty-text            { font-size: var(--fs-sm)  !important; }
+    .ip-chip                     { font-size: var(--fs-xs)  !important; }
 
     /* ══════════════════════════════════════
        SIDEBAR
