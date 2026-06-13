@@ -8,24 +8,20 @@
   <div class="retro-toolbar">
     <input x-model="search" @input.debounce.400ms="load()" type="text"
            placeholder="SEARCH NAME / IP..." class="nes-input" style="width:180px;" />
-    <div class="nes-select" style="width:130px;">
-      <select x-model="filterStatus" @change="load()">
-        <option value="">ALL STATUS</option>
-        <option value="online">■ ONLINE</option>
-        <option value="offline">■ OFFLINE</option>
-        <option value="unknown">■ UNKNOWN</option>
-      </select>
-    </div>
-    <div class="nes-select" style="width:140px;">
-      <select x-model="filterType" @change="load()">
-        <option value="">ALL TYPES</option>
-        <optgroup label="Network"><option>router</option><option>switch</option><option>access_point</option><option>firewall</option><option>load_balancer</option><option>modem</option><option>vpn_gateway</option><option>wireless_controller</option></optgroup>
-        <optgroup label="Servers"><option>server</option><option>web_server</option><option>database_server</option><option>mail_server</option><option>dns_server</option><option>file_server</option><option>hypervisor</option></optgroup>
-        <optgroup label="Storage"><option>nas</option><option>san</option></optgroup>
-        <optgroup label="End Devices"><option>workstation</option><option>laptop</option><option>tablet</option><option>phone</option><option>voip_phone</option></optgroup>
-        <optgroup label="Other"><option>camera</option><option>nvr</option><option>ups</option><option>iot</option><option>pos</option><option>other</option></optgroup>
-      </select>
-    </div>
+    <select x-model="filterStatus" @change="load()" style="font-family:'Press Start 2P',cursive;font-size:7px;padding:6px 8px;border:3px solid #212529;background:#fff;color:#212529;cursor:pointer;">
+      <option value="">ALL STATUS</option>
+      <option value="online">■ ONLINE</option>
+      <option value="offline">■ OFFLINE</option>
+      <option value="unknown">■ UNKNOWN</option>
+    </select>
+    <select x-model="filterType" @change="load()" style="font-family:'Press Start 2P',cursive;font-size:7px;padding:6px 8px;border:3px solid #212529;background:#fff;color:#212529;cursor:pointer;">
+      <option value="">ALL TYPES</option>
+      <optgroup label="Network"><option>router</option><option>switch</option><option>access_point</option><option>firewall</option><option>load_balancer</option><option>modem</option><option>vpn_gateway</option><option>wireless_controller</option></optgroup>
+      <optgroup label="Servers"><option>server</option><option>web_server</option><option>database_server</option><option>mail_server</option><option>dns_server</option><option>file_server</option><option>hypervisor</option></optgroup>
+      <optgroup label="Storage"><option>nas</option><option>san</option></optgroup>
+      <optgroup label="End Devices"><option>workstation</option><option>laptop</option><option>tablet</option><option>phone</option><option>voip_phone</option></optgroup>
+      <optgroup label="Other"><option>camera</option><option>nvr</option><option>ups</option><option>iot</option><option>pos</option><option>other</option></optgroup>
+    </select>
     <div style="flex:1;"></div>
     <a href="/devices/new" class="nes-btn is-success btn-sm">+ ADD</a>
     <button @click="exportCsv()" class="nes-btn btn-sm">↓ CSV</button>
