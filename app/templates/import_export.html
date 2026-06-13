@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+﻿{% extends "base.html" %}
 {% block title %}Import / Export — {{ app_name }}{% endblock %}
 {% block page_title %}[ IMPORT / EXPORT ]{% endblock %}
 {% block content %}
@@ -13,7 +13,7 @@
       <div style="border:4px dashed #adafbc;padding:16px;text-align:center;">
         <input type="file" @change="file=$event.target.files[0]"
                accept=".csv,.xlsx,.json,.yaml,.yml,.docx"
-               style="font-family:'Press Start 2P',cursive;font-size:6px;width:100%;cursor:pointer;" />
+               style="font-family:'Segoe UI',Arial,sans-serif;font-size:6px;width:100%;cursor:pointer;" />
         <p style="font-size:5px;color:#adafbc;margin-top:8px;">SELECT FILE TO UPLOAD</p>
       </div>
 
@@ -39,7 +39,7 @@
           <div>
             <div style="font-size:6px;color:#e76e55;margin-bottom:4px;">ERRORS:</div>
             <template x-for="e in importResult.errors" :key="e.row">
-              <div style="font-size:5px;color:#e76e55;font-family:'Press Start 2P',cursive;"
+              <div style="font-size:5px;color:#e76e55;font-family:'Segoe UI',Arial,sans-serif;"
                    x-text="'ROW '+e.row+': '+e.reason"></div>
             </template>
           </div>
@@ -83,7 +83,7 @@
     <!-- CSV example -->
     <div style="border-top:4px solid #ddd;padding-top:14px;">
       <p style="font-size:6px;margin-bottom:8px;color:#666;">EXAMPLE CSV FORMAT:</p>
-      <pre style="font-family:'Press Start 2P',cursive;font-size:5px;background:#212529;color:#92cc41;padding:10px;overflow-x:auto;border:3px solid #000;line-height:2;">name,ip,device_type,location
+      <pre style="font-family:'Segoe UI',Arial,sans-serif;font-size:5px;background:#212529;color:#92cc41;padding:10px;overflow-x:auto;border:3px solid #000;line-height:2;">name,ip,device_type,location
 Router-01,192.168.1.1,router,Server Room
 Switch-01,192.168.1.2,switch,Floor 1</pre>
     </div>
