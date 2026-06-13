@@ -31,19 +31,21 @@
     </div>
 
     <!-- Login container -->
-    <div class="nes-container with-title" style="background:#fff;">
-      <p class="title" style="font-size:10px;">INSERT PLAYER</p>
+    <div class="nes-container with-title" style="background:#1a1a2e;border:4px solid #000;box-shadow:6px 6px 0 #000;">
+      <p class="title" style="font-size:10px;color:#92cc41;background:#1a1a2e;padding:0 8px;">INSERT PLAYER</p>
 
       <form @submit.prevent="login()" style="display:flex;flex-direction:column;gap:18px;">
         <div>
-          <label class="retro-label" style="font-size:8px;">EMAIL ADDRESS</label>
+          <label style="display:block;font-size:8px;color:#adafbc;margin-bottom:6px;text-transform:uppercase;">EMAIL ADDRESS</label>
           <input x-model="email" type="email" required autofocus
-                 class="nes-input" style="width:100%;font-size:9px;" placeholder="PLAYER@EMAIL.COM" />
+                 style="width:100%;font-family:'Press Start 2P',cursive;font-size:9px;padding:8px 10px;border:3px solid #555;background:#0d0d1a;color:#fff;outline:none;box-sizing:border-box;"
+                 placeholder="PLAYER@EMAIL.COM" />
         </div>
         <div>
-          <label class="retro-label" style="font-size:8px;">PASSWORD</label>
+          <label style="display:block;font-size:8px;color:#adafbc;margin-bottom:6px;text-transform:uppercase;">PASSWORD</label>
           <input x-model="password" type="password" required
-                 class="nes-input" style="width:100%;font-size:9px;" placeholder="••••••••" />
+                 style="width:100%;font-family:'Press Start 2P',cursive;font-size:9px;padding:8px 10px;border:3px solid #555;background:#0d0d1a;color:#fff;outline:none;box-sizing:border-box;"
+                 placeholder="••••••••" />
         </div>
 
         <div x-show="error"
