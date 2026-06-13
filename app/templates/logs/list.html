@@ -76,8 +76,8 @@
         <option value="timeout">TIMEOUT</option>
       </select>
     </div>
-    <input x-model="dateFrom" @change="page=1; load()" type="datetime-local" class="nes-input" style="font-size:12px;" />
-    <input x-model="dateTo"   @change="page=1; load()" type="datetime-local" class="nes-input" style="font-size:12px;" />
+    <input x-model="dateFrom" @change="page=1; load()" type="datetime-local" class="nes-input" style="font-size:11px;width:180px;" />
+    <input x-model="dateTo"   @change="page=1; load()" type="datetime-local" class="nes-input" style="font-size:11px;width:180px;" />
     <button x-show="search||deviceId||status||dateFrom||dateTo"
             @click="search='';deviceId='';status='';dateFrom='';dateTo='';page=1;load()"
             style="background:none;border:none;font-family:'Segoe UI',Arial,sans-serif;font-size:12px;color:#e76e55;cursor:pointer;">[CLEAR]</button>
@@ -154,11 +154,11 @@
             <td>
               <a :href="'/devices/'+l.device_id"
                  style="font-size:13px;color:#209cee;text-decoration:none;" x-text="l.device_name"></a>
-              <div style="font-size:24px;color:#adafbc;">#<span x-text="l.device_id"></span></div>
+              <div style="font-size:11px;color:#adafbc;">#<span x-text="l.device_id"></span></div>
             </td>
             <td><span class="ip-chip" x-text="l.device_ip"></span></td>
             <td class="hidden md:table-cell">
-              <span class="retro-badge badge-blue" style="font-size:24px;"
+              <span class="retro-badge badge-blue"
                     x-text="(l.device_type||'—').replace(/_/g,' ')"></span>
             </td>
             <td class="hidden lg:table-cell" style="font-size:12px;color:#666;" x-text="l.device_location||'—'"></td>
@@ -186,7 +186,7 @@
               </template>
             </td>
             <td class="hidden xl:table-cell">
-              <span style="font-size:24px;color:#e76e55;" x-text="l.error_msg||''"></span>
+              <span style="font-size:11px;color:#e76e55;" x-text="l.error_msg||''"></span>
             </td>
           </tr>
         </template>
