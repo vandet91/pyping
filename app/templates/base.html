@@ -213,6 +213,7 @@
       padding: 14px 12px;
       border-bottom: 4px solid #555;
       min-height: 62px;
+      position: relative;
     }
     .sidebar-logo-icon {
       width: 36px; height: 36px;
@@ -767,7 +768,7 @@
     </div>
     <button x-show="sidebarOpen"
       @click="sidebarOpen = false; document.documentElement.setAttribute('data-sidebar', 'closed')"
-      style="background:none;border:none;color:#adafbc;cursor:pointer;font-family:'Segoe UI',Arial,sans-serif;font-size:13px;padding:4px;"
+      style="position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:none;color:#adafbc;cursor:pointer;font-size:13px;padding:4px;line-height:1;"
       title="Collapse">◄</button>
   </div>
 
