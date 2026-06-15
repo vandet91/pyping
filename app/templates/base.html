@@ -760,11 +760,7 @@
 
   <!-- Logo -->
   <div class="sidebar-logo">
-    <div class="sidebar-logo-icon" id="sidebar-logo-wrap">
-      <img id="sidebar-logo-img" src="" alt="logo"
-           style="width:36px;height:36px;object-fit:contain;display:none;" />
-      <span id="sidebar-logo-emoji" style="font-size:18px;">🌐</span>
-    </div>
+    <div class="sidebar-logo-icon">🌐</div>
     <div class="nav-label sidebar-logo-text">
       <div class="sidebar-logo-title">{{ app_name }}</div>
       <div class="sidebar-logo-sub">NETWORK MON</div>
@@ -914,21 +910,6 @@
     const s = ts.toString().includes('Z') || ts.toString().includes('+') ? ts : ts + 'Z';
     return new Date(s).toLocaleTimeString();
   }
-
-  (async function loadLogo() {
-    try {
-      const r = await fetch('/api/v1/settings/logo');
-      const d = await r.json();
-      const url = d?.data?.url;
-      const img = document.getElementById('sidebar-logo-img');
-      const emoji = document.getElementById('sidebar-logo-emoji');
-      if (url && img && emoji) {
-        img.src = url + '?t=' + Date.now();
-        img.style.display = 'block';
-        emoji.style.display = 'none';
-      }
-    } catch(e) {}
-  })();
 
   function updateClock() {
     const el = document.getElementById('clock');

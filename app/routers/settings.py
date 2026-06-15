@@ -1,6 +1,4 @@
-import os
-import shutil
-from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from app.database import get_async_session
@@ -35,41 +33,6 @@ async def update_setting(key: str, data: SettingUpdate, session: AsyncSession = 
             pass
 
     return ok(SettingRead.model_validate(setting), "Setting updated")
-
-
-_UPLOAD_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "static", "uploads")
-_ALLOWED_EXTS = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"}
-
-
-@router.post("/logo", response_model=dict)
-async def upload_logo(file: UploadFile = File(...), user=Depends(require_admin)):
-    ext = os.path.splitext(file.filename or "")[1].lower()
-    if ext not in _ALLOWED_EXTS:
-        raise HTTPException(400, f"Unsupported file type: {ext}")
-    dest = os.path.join(_UPLOAD_DIR, f"logo{ext}")
-    # Remove old logo files with any extension
-    for old in os.listdir(_UPLOAD_DIR):
-        if old.startswith("logo"):
-            os.remove(os.path.join(_UPLOAD_DIR, old))
-    with open(dest, "wb") as f:
-        shutil.copyfileobj(file.file, f)
-    return ok({"url": f"/static/uploads/logo{ext}"}, "Logo uploaded")
-
-
-@router.delete("/logo", response_model=dict)
-async def delete_logo(user=Depends(require_admin)):
-    for old in os.listdir(_UPLOAD_DIR):
-        if old.startswith("logo"):
-            os.remove(os.path.join(_UPLOAD_DIR, old))
-    return ok(None, "Logo removed")
-
-
-@router.get("/logo", response_model=dict)
-async def get_logo():
-    for f in os.listdir(_UPLOAD_DIR):
-        if f.startswith("logo"):
-            return ok({"url": f"/static/uploads/{f}"})
-    return ok({"url": None})
 
 
 @router.post("/test-smtp", response_model=dict)
