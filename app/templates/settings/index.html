@@ -31,6 +31,28 @@
     </div>
   </div>
 
+  <!-- Logo -->
+  <div class="nes-container with-title" style="margin-bottom:20px;">
+    <p class="title" style="font-size:13px;">APP LOGO</p>
+    <div style="display:flex;align-items:center;gap:20px;flex-wrap:wrap;">
+      <div id="logo-preview-wrap"
+           style="width:64px;height:64px;border:3px solid #212529;box-shadow:4px 4px 0 #000;display:flex;align-items:center;justify-content:center;background:#f5f5f5;flex-shrink:0;">
+        <img id="settings-logo-img" src="" alt="logo"
+             style="width:100%;height:100%;object-fit:contain;display:none;" />
+        <span id="settings-logo-emoji" style="font-size:28px;">🌐</span>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <input type="file" id="logo-file-input" accept=".png,.jpg,.jpeg,.gif,.webp,.svg"
+                 style="font-size:12px;cursor:pointer;" onchange="previewLogo(this)" />
+          <button onclick="uploadLogo()" class="nes-btn is-primary btn-sm">↑ UPLOAD</button>
+          <button onclick="removeLogo()" class="nes-btn is-error btn-sm">✕ REMOVE</button>
+        </div>
+        <p style="font-size:11px;color:#adafbc;">PNG · JPG · SVG · GIF · WEBP — shown in sidebar &amp; login page</p>
+      </div>
+    </div>
+  </div>
+
   <!-- Scheduler -->
   <div class="nes-container with-title" style="margin-bottom:20px;">
     <p class="title" style="font-size:13px;">SCHEDULER</p>
@@ -87,6 +109,76 @@ function settingsPage() {
     },
     showToast(msg) { this.toast=msg; setTimeout(()=>this.toast='', 3000); },
   };
+}
+
+// Logo helpers (outside Alpine — operate on plain DOM)
+(async function initLogoPreview() {
+  try {
+    const r = await fetch('/api/v1/settings/logo');
+    const d = await r.json();
+    setLogoPreview(d?.data?.url || null);
+  } catch(e) {}
+})();
+
+function setLogoPreview(url) {
+  const img = document.getElementById('settings-logo-img');
+  const emoji = document.getElementById('settings-logo-emoji');
+  if (!img || !emoji) return;
+  if (url) {
+    img.src = url + '?t=' + Date.now();
+    img.style.display = 'block';
+    emoji.style.display = 'none';
+  } else {
+    img.style.display = 'none';
+    emoji.style.display = 'block';
+  }
+}
+
+function previewLogo(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => setLogoPreview(e.target.result);
+  reader.readAsDataURL(file);
+}
+
+async function uploadLogo() {
+  const input = document.getElementById('logo-file-input');
+  if (!input.files[0]) { alert('SELECT A FILE FIRST'); return; }
+  const fd = new FormData();
+  fd.append('file', input.files[0]);
+  const res = await fetch('/api/v1/settings/logo', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + localStorage.getItem('pyping_token') },
+    body: fd,
+  });
+  const d = await res.json();
+  if (!res.ok) { alert('UPLOAD FAILED: ' + (d.detail || res.status)); return; }
+  setLogoPreview(d.data.url);
+  // Also update sidebar logo live
+  const sidebarImg = document.getElementById('sidebar-logo-img');
+  const sidebarEmoji = document.getElementById('sidebar-logo-emoji');
+  if (sidebarImg && sidebarEmoji) {
+    sidebarImg.src = d.data.url + '?t=' + Date.now();
+    sidebarImg.style.display = 'block';
+    sidebarEmoji.style.display = 'none';
+  }
+  input.value = '';
+}
+
+async function removeLogo() {
+  if (!confirm('REMOVE LOGO?')) return;
+  await fetch('/api/v1/settings/logo', {
+    method: 'DELETE',
+    headers: { Authorization: 'Bearer ' + localStorage.getItem('pyping_token') },
+  });
+  setLogoPreview(null);
+  const sidebarImg = document.getElementById('sidebar-logo-img');
+  const sidebarEmoji = document.getElementById('sidebar-logo-emoji');
+  if (sidebarImg && sidebarEmoji) {
+    sidebarImg.style.display = 'none';
+    sidebarEmoji.style.display = 'block';
+  }
 }
 </script>
 {% endblock %}

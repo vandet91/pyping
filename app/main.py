@@ -122,6 +122,11 @@ app.include_router(dashboard.router, prefix="/api/v1")
 app.include_router(scheduler.router, prefix="/api/v1")
 app.include_router(users_admin.router, prefix="/api/v1")
 
+# Static files
+_static_dir = os.path.join(os.path.dirname(__file__), "static")
+os.makedirs(os.path.join(_static_dir, "uploads"), exist_ok=True)
+app.mount("/static", StaticFiles(directory=_static_dir), name="static")
+
 # Web UI
 templates = Jinja2Templates(directory=os.path.join(os.path.dirname(__file__), "templates"))
 
