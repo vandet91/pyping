@@ -144,7 +144,7 @@ Generate a `SECRET_KEY`:
 .venv\Scripts\python -c "import secrets; print(secrets.token_urlsafe(48))"
 ```
 
-> **Never commit `.env`, `*.db` or `logs/`.** They hold secrets, password hashes and, in the logs, the Telegram bot token.
+> **Never commit `.env`, `*.db` or `logs/`.** They hold secrets, password hashes and network details. Logs from before December 2026 may also contain the Telegram bot token; newer ones hide it.
 > If one is ever pushed, replace the bot token (`/revoke` in @BotFather) and `SECRET_KEY`, and change all passwords. Deleting the file is not enough: it stays in the Git history.
 
 ---

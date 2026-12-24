@@ -13,6 +13,7 @@ from slowapi.errors import RateLimitExceeded
 from sqlalchemy import select
 
 from app.config import settings
+from app.utils.logs import RedactingFormatter
 from app.database import create_db_and_tables, async_session_maker, get_async_session
 
 _log_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "logs")
@@ -20,8 +21,11 @@ os.makedirs(_log_dir, exist_ok=True)
 _handler = logging.handlers.RotatingFileHandler(
     os.path.join(_log_dir, "pyping.log"), maxBytes=10 * 1024 * 1024, backupCount=5
 )
-_handler.setFormatter(logging.Formatter("%(asctime)s | %(levelname)s | %(name)s | %(message)s"))
-logging.basicConfig(level=getattr(logging, settings.LOG_LEVEL, logging.INFO), handlers=[_handler, logging.StreamHandler()])
+_console = logging.StreamHandler()
+for _h in (_handler, _console):
+    _h.setFormatter(RedactingFormatter("%(asctime)s | %(levelname)s | %(name)s | %(message)s"))
+logging.basicConfig(level=getattr(logging, settings.LOG_LEVEL, logging.INFO), handlers=[_handler, _console])
+logging.getLogger("httpx").setLevel(logging.WARNING)  # otherwise one line per Telegram poll, every 10 seconds
 logger = logging.getLogger(__name__)
 
 
