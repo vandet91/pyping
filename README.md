@@ -41,10 +41,13 @@ copy .env.example .env
 Edit `.env` with your settings (at minimum set `SECRET_KEY`), then:
 
 ```cmd
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+uvicorn app.main:app --reload --reload-dir app --host 127.0.0.1 --port 8000
 ```
 
 Open: **http://localhost:8000**
+
+This is the development server: it restarts when you change the code and only this computer can reach it.
+It uses the database and Telegram bot from `.env`. To let other computers connect, see [Production Deployment](#production-deployment).
 
 Register the first account — it is automatically promoted to **Admin**.
 
@@ -62,7 +65,7 @@ pip install -r requirements.txt
 
 cp .env.example .env   # edit as needed
 
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+uvicorn app.main:app --reload --reload-dir app --host 127.0.0.1 --port 8000
 ```
 
 ---
@@ -73,6 +76,32 @@ uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 cp .env.example .env   # fill in your secrets
 docker compose up --build
 ```
+
+---
+
+## Upgrading to 2.0
+
+1. Stop PyPing and back up the database (for SQLite, copy `pyping.db`).
+2. Get the new code. If your copy had `.venv` in Git, pulling removes that folder: create it again as in Quick Start.
+3. Start PyPing. The new tables and indexes are added automatically and existing data is kept.
+
+Changed behaviour:
+
+- Devices marked **Always ping** are checked even while auto-ping is off.
+- Alert cooldown counts per device instead of per rule.
+- `GET /dashboard/stats` returns `history_24h` in 30-minute buckets instead of the raw `ping_history_24h`.
+
+---
+
+## Forgotten Password
+
+Run this on the PyPing computer. It asks for the new password without showing it:
+
+```cmd
+.venv\Scripts\python reset_password.py you@example.com
+```
+
+Leave out the email to list the accounts. PyPing can stay running.
 
 ---
 
@@ -93,7 +122,7 @@ This sets `is_superuser = True` for all admin-role accounts in the database.
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `DATABASE_URL` | `sqlite+aiosqlite:///./pyping.db` | Database — use `postgresql+asyncpg://` for production |
-| `SECRET_KEY` | — | **Required.** JWT signing secret (min 32 chars) |
+| `SECRET_KEY` | — | **Required.** Secret that signs logins (min 32 chars). Changing it logs everyone out. |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | `480` | JWT token lifetime (8 hours) |
 | `GOOGLE_CLIENT_ID` | — | Google OAuth2 client ID (optional) |
 | `GOOGLE_CLIENT_SECRET` | — | Google OAuth2 client secret (optional) |
@@ -108,6 +137,32 @@ This sets `is_superuser = True` for all admin-role accounts in the database.
 | `APP_NAME` | `PyPing` | Application display name |
 | `APP_BASE_URL` | `http://localhost:8000` | Base URL (used in alert emails) |
 | `LOG_LEVEL` | `INFO` | Logging level |
+
+Generate a `SECRET_KEY`:
+
+```cmd
+.venv\Scripts\python -c "import secrets; print(secrets.token_urlsafe(48))"
+```
+
+> **Never commit `.env`, `*.db` or `logs/`.** They hold secrets, password hashes and, in the logs, the Telegram bot token.
+> If one is ever pushed, replace the bot token (`/revoke` in @BotFather) and `SECRET_KEY`, and change all passwords. Deleting the file is not enough: it stays in the Git history.
+
+---
+
+## Settings Page
+
+These are changed in the app under **Settings** (admin) and apply without a restart.
+
+| Setting | Default | Allowed | Description |
+|---------|---------|---------|-------------|
+| Ping interval seconds | `60` | 10 – 86400 | How often all devices are pinged |
+| Ping timeout ms | `1000` | 100 – 10000 | How long to wait for a reply |
+| Ping retries | `3` | 1 – 10 | Attempts before a device counts as down |
+| Max concurrent pings | `50` | 1 – 200 | Pings running at the same time |
+| Max scan ports | `1000` | 1 – 65535 | Ports checked per port scan |
+| Scheduler enabled | On | On / Off | Automatic pinging |
+| Log retention days | `0` | 0 – 3650 | Delete older ping logs; `0` keeps them all |
+| Allow registration | On | On / Off | Let anyone create a viewer account from the login page |
 
 ---
 
@@ -177,7 +232,9 @@ Camera-01,192.168.2.10,,camera,Lobby,Front entrance
 NAS-01,192.168.1.20,Synology DS920+,nas,Server Room,
 ```
 
-Tick **Upsert** to update existing devices by name/IP instead of skipping duplicates.
+Tick **Update existing devices** to update matches by name or IP instead of skipping duplicates. Rows with an unknown device type or invalid IP are skipped and listed.
+
+Files exported from PyPing can be imported again.
 
 ### Supported Device Types
 
@@ -197,8 +254,8 @@ Tick **Upsert** to update existing devices by name/IP instead of skipping duplic
 
 | Role | Permissions |
 |------|-------------|
-| **Admin** | Full access — manage devices, users, settings, import/export |
-| **Viewer** | Read-only — view devices, logs, dashboard |
+| **Admin** | Full access — manage devices, users, settings, alerts, import, discovery, mutes |
+| **Viewer** | View everything except users; can ping and port-scan devices and export |
 
 - First registered user is automatically promoted to Admin
 - Admins can change roles, reset passwords, activate/deactivate accounts
@@ -219,6 +276,8 @@ DELETE /devices/{id}                   Delete device  [admin]
 POST   /devices/{id}/ping              Ping device now
 POST   /devices/ping-bulk              Ping multiple devices by filter
 GET    /devices/locations              List distinct locations
+GET    /devices/{id}/logs              Ping logs of one device (page)
+POST   /devices/{id}/scan              Port scan (ports: common, web, db, remote, 80,443 or 1-1000)
 
 GET    /logs                           Ping logs (page, device_id, status, search, date_from, date_to)
 DELETE /logs/clear                     Delete logs (older_than_days, device_id)  [admin]
@@ -233,6 +292,7 @@ PUT    /settings/{key}                 Update setting  [admin]
 POST   /settings/test-smtp             Test SMTP connection  [admin]
 POST   /settings/test-telegram         Test Telegram bot  [admin]
 
+GET    /scheduler/status               Auto-ping state, interval and next run
 POST   /scheduler/pause                Pause auto-ping  [admin]
 POST   /scheduler/resume               Resume auto-ping  [admin]
 POST   /scheduler/trigger              Run ping cycle now (force)  [admin]
@@ -261,6 +321,16 @@ DELETE /users-admin/{id}               Delete user  [admin]
 ```
 
 Full interactive docs: **http://localhost:8000/api/docs**
+
+---
+
+## Tests
+
+```cmd
+.venv\Scripts\python -m pytest -q
+```
+
+Tests use a temporary database and never touch `pyping.db` or the Telegram bot.
 
 ---
 
@@ -301,6 +371,8 @@ pyping/
 │   ├── config.py        # Settings from .env
 │   ├── database.py      # Async SQLAlchemy engine
 │   └── main.py          # FastAPI app, lifespan, routes
+├── tests/               # Automated tests
+├── reset_password.py    # Set a new password when you can't log in
 ├── fix_admin.py         # One-time script to fix admin permissions in DB
 ├── requirements.txt
 ├── .env.example
