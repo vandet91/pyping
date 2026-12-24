@@ -1,6 +1,7 @@
 import logging
 from html import escape
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
+from telegram.error import TelegramError
 from telegram.ext import Application, CommandHandler, CallbackQueryHandler, ContextTypes
 from app.config import settings
 
@@ -186,17 +187,29 @@ async def start_bot() -> None:
         _app.add_handler(CommandHandler(cmd, _auth_guard(handler)))
     _app.add_handler(CallbackQueryHandler(_auth_guard(handle_callback)))
 
-    await _app.initialize()
-    await _app.start()
-    await _app.updater.start_polling(drop_pending_updates=True)
+    try:
+        await _app.initialize()
+        await _app.start()
+        await _app.updater.start_polling(drop_pending_updates=True)
+    except TelegramError as exc:
+        # Monitoring must keep working without Telegram.
+        logger.error("Telegram bot not started: %s Check TELEGRAM_BOT_TOKEN in .env, then restart PyPing.", exc)
+        await _shut_down()
+        return
     logger.info("Telegram bot started.")
 
 
 async def stop_bot() -> None:
-    global _app
     if _app:
-        await _app.updater.stop()
-        await _app.stop()
-        await _app.shutdown()
-        _app = None
+        await _shut_down()
         logger.info("Telegram bot stopped.")
+
+
+async def _shut_down() -> None:
+    global _app
+    if _app.updater.running:
+        await _app.updater.stop()
+    if _app.running:
+        await _app.stop()
+    await _app.shutdown()
+    _app = None

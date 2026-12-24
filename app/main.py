@@ -13,7 +13,7 @@ from slowapi.errors import RateLimitExceeded
 from sqlalchemy import select
 
 from app.config import settings
-from app.utils.logs import RedactingFormatter
+from app.utils.logs import RedactingFormatter, redact_existing_handlers
 from app.database import create_db_and_tables, async_session_maker, get_async_session
 
 _log_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "logs")
@@ -25,6 +25,7 @@ _console = logging.StreamHandler()
 for _h in (_handler, _console):
     _h.setFormatter(RedactingFormatter("%(asctime)s | %(levelname)s | %(name)s | %(message)s"))
 logging.basicConfig(level=getattr(logging, settings.LOG_LEVEL, logging.INFO), handlers=[_handler, _console])
+redact_existing_handlers("uvicorn", "uvicorn.access")  # they print startup crashes themselves
 logging.getLogger("httpx").setLevel(logging.WARNING)  # otherwise one line per Telegram poll, every 10 seconds
 logger = logging.getLogger(__name__)
 
