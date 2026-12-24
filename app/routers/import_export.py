@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, File, UploadFile, Query
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, Query
 from fastapi.responses import Response
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import get_async_session
@@ -20,13 +20,16 @@ async def import_file(
     user=Depends(require_admin),
 ):
     content = await file.read()
-    summary = await import_devices(content, file.filename or "upload", upsert, session)
+    try:
+        summary = await import_devices(content, file.filename or "upload", upsert, session)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
     return ok(summary)
 
 
 @router.get("/export")
 async def export_file(
-    format: str = Query("csv", regex="^(csv|xlsx|json|yaml)$"),
+    format: str = Query("csv", pattern="^(csv|xlsx|json|yaml)$"),
     session: AsyncSession = Depends(get_async_session),
     user=Depends(require_viewer),
 ):

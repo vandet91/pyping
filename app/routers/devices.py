@@ -1,13 +1,14 @@
 from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func
+from sqlalchemy import select, func, or_
 from app.database import get_async_session
 from app.models.device import Device
 from app.models.ping_log import PingLog, PortScanResult
 from app.schemas.device import DeviceCreate, DeviceRead, DeviceUpdate, PortScanResultRead
 from app.schemas.ping_log import PingLogRead
 from app.auth.dependencies import require_admin, require_viewer
+from app.services.ping_service import ping_and_record
 from app.utils.response import ok, err
 
 router = APIRouter(prefix="/devices", tags=["devices"])
@@ -29,7 +30,7 @@ async def list_devices(
     if device_type:
         q = q.where(Device.device_type == device_type)
     if search:
-        q = q.where((Device.name.ilike(f"%{search}%")) | (Device.ip.ilike(f"%{search}%")))
+        q = q.where(or_(*[c.ilike(f"%{search}%") for c in (Device.name, Device.ip, Device.location, Device.model)]))
     count_result = await session.execute(select(func.count()).select_from(q.subquery()))
     total = count_result.scalar_one()
     q = q.order_by(Device.no).offset((page - 1) * page_size).limit(page_size)
@@ -49,7 +50,7 @@ async def create_device(
     user=Depends(require_admin),
 ):
     existing = await session.execute(select(Device).where((Device.name == data.name) | (Device.ip == data.ip)))
-    if existing.scalar_one_or_none():
+    if existing.scalars().first():
         return err("Device with this name or IP already exists")
     count_result = await session.execute(select(func.max(Device.no)))
     max_no = count_result.scalar_one() or 0
@@ -86,7 +87,14 @@ async def update_device(
     device = await session.get(Device, device_id)
     if not device:
         raise HTTPException(404, "Device not found")
-    for k, v in data.model_dump(exclude_unset=True).items():
+    changes = data.model_dump(exclude_unset=True)
+    clash = await session.execute(select(Device.id).where(
+        Device.id != device_id,
+        (Device.name == changes.get("name", device.name)) | (Device.ip == changes.get("ip", device.ip)),
+    ))
+    if clash.scalars().first():
+        return err("Another device already uses this name or IP")
+    for k, v in changes.items():
         setattr(device, k, v)
     device.updated_at = datetime.utcnow()
     await session.commit()
@@ -106,21 +114,29 @@ async def delete_device(device_id: int, session: AsyncSession = Depends(get_asyn
 
 @router.post("/{device_id}/ping", response_model=dict)
 async def manual_ping(device_id: int, session: AsyncSession = Depends(get_async_session), user=Depends(require_viewer)):
-    from app.services.ping_service import ping_one
-    from app.models.ping_log import PingLog
     device = await session.get(Device, device_id)
     if not device:
         raise HTTPException(404, "Device not found")
-    status, ms, error = await ping_one(device)
-    log = PingLog(device_id=device.id, status=status, response_ms=ms, error_msg=error)
-    session.add(log)
-    from app.models.device import DeviceStatus
-    device.status = DeviceStatus(status.value)
-    device.last_response_ms = ms
-    if ms is not None:
-        device.last_seen = datetime.utcnow()
-    await session.commit()
-    return ok({"status": status.value, "response_ms": ms, "error": error})
+    results = await ping_and_record(session, [device])
+    if not results:
+        raise HTTPException(404, "Device was deleted")
+    r = results[0]
+    return ok({"status": r.status.value, "response_ms": r.response_ms, "error": r.error})
+
+
+@router.get("/{device_id}/uptime", response_model=dict)
+async def device_uptime(device_id: int, session: AsyncSession = Depends(get_async_session), user=Depends(require_viewer)):
+    from datetime import timedelta
+    from app.services.report_service import history, uptime
+    if not await session.get(Device, device_id):
+        raise HTTPException(404, "Device not found")
+    now = datetime.utcnow()
+    return ok({
+        "day": await uptime(session, now - timedelta(days=1), device_id),
+        "week": await uptime(session, now - timedelta(days=7), device_id),
+        "month": await uptime(session, now - timedelta(days=30), device_id),
+        "history_24h": await history(session, device_id=device_id),
+    })
 
 
 @router.post("/{device_id}/scan", response_model=dict)
@@ -139,7 +155,10 @@ async def port_scan(
     max_result = await session.execute(select(AppSetting).where(AppSetting.key == "max_scan_ports"))
     max_s = max_result.scalar_one_or_none()
     max_ports = int(max_s.value) if max_s else 1000
-    results = await scan_ports(device.ip, ports_spec, max_ports=max_ports)
+    try:
+        results = await scan_ports(device.ip, str(ports_spec), max_ports=max_ports)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
     scan_records = [
         PortScanResult(device_id=device.id, port=r["port"], state=r["state"],
                        service_name=r["service_name"], response_ms=r["response_ms"])
@@ -158,14 +177,11 @@ async def bulk_ping(
     user=Depends(require_viewer),
 ):
     """Ping multiple devices filtered by type, location, status, or IDs."""
-    from app.services.ping_service import ping_one
-    from app.models.device import DeviceStatus
-
     q = select(Device).where(Device.is_active == True)
     if body.get("device_type"):
         q = q.where(Device.device_type == body["device_type"])
     if body.get("location"):
-        q = q.where(Device.location.ilike(f"%{body['location']}%"))
+        q = q.where(Device.location == body["location"])
     if body.get("status"):
         q = q.where(Device.status == body["status"])
     if body.get("ids"):
@@ -179,26 +195,11 @@ async def bulk_ping(
     if not devices:
         return ok([], "No matching devices found")
 
-    import asyncio
-    semaphore = asyncio.Semaphore(20)
-
-    async def ping_one_device(device):
-        async with semaphore:
-            status, ms, error = await ping_one(device)
-            log = PingLog(device_id=device.id, status=status, response_ms=ms, error_msg=error)
-            session.add(log)
-            device.status = DeviceStatus(status.value)
-            device.last_response_ms = ms
-            if status.value == "online":
-                device.last_seen = datetime.utcnow()
-            device.updated_at = datetime.utcnow()
-            return {"id": device.id, "name": device.name, "ip": device.ip,
-                    "status": status.value, "response_ms": ms, "error": error}
-
-    results = await asyncio.gather(*[ping_one_device(d) for d in devices], return_exceptions=True)
-    await session.commit()
-
-    data = [r for r in results if not isinstance(r, Exception)]
+    data = [
+        {"id": r.device.id, "name": r.device.name, "ip": r.device.ip,
+         "status": r.status.value, "response_ms": r.response_ms, "error": r.error}
+        for r in await ping_and_record(session, devices)
+    ]
     online = sum(1 for r in data if r["status"] == "online")
     offline = len(data) - online
     return ok(data, f"Pinged {len(data)} devices — {online} online, {offline} offline")

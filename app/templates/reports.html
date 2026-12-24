@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Uptime Report — {{ app_name }}{% endblock %}
+{% block page_title %}[ UPTIME REPORT ]{% endblock %}
+{% block content %}
+<div x-data="uptimeReport()" x-init="load()">
+  <div class="row" style="margin-bottom:14px;">
+    <template x-for="d in [1, 7, 30, 90]" :key="d">
+      <button class="chip-btn" :class="days === d ? 'on' : ''" @click="days = d; load()" x-text="d === 1 ? '24 HOURS' : d + ' DAYS'"></button>
+    </template>
+    <div class="spacer"></div>
+    <button @click="downloadFile('/api/v1/reports/uptime?format=csv&days=' + days, 'uptime-' + days + 'd.csv')" class="nes-btn btn-sm">↓ CSV</button>
+  </div>
+  <div class="retro-table-wrap">
+    <table class="retro-table">
+      <thead><tr><th>DEVICE</th><th>LOCATION</th><th>UPTIME</th><th>OUTAGES</th><th>TIME DOWN</th><th>AVG</th><th>SLOWEST</th><th>CHECKS</th></tr></thead>
+      <tbody>
+        <template x-if="!loading && !rows.length"><tr><td colspan="8"><div class="retro-empty">No devices yet.</div></td></tr></template>
+        <template x-for="r in rows" :key="r.id">
+          <tr>
+            <td><a :href="'/devices/' + r.id" x-text="r.name"></a><div class="small muted" x-text="r.ip"></div></td>
+            <td x-text="r.location || '—'"></td>
+            <td><strong class="num" :class="r.uptime === null ? 'muted' : r.uptime >= 99.9 ? 'ok' : r.uptime >= 99 ? 'warn' : 'bad'" x-text="r.uptime === null ? 'No data' : r.uptime + '%'"></strong></td>
+            <td class="num" x-text="r.outages"></td>
+            <td class="num" x-text="r.downtime_seconds ? formatDuration(r.downtime_seconds) : '—'"></td>
+            <td class="num" x-text="formatMs(r.avg_ms)"></td>
+            <td class="num" x-text="formatMs(r.max_ms)"></td>
+            <td class="num" x-text="r.checks"></td>
+          </tr>
+        </template>
+      </tbody>
+    </table>
+  </div>
+  <p class="small muted">Uptime is the share of checks that were answered. Outages are counted from when incident tracking was installed.</p>
+</div>
+
+<script>
+function uptimeReport() {
+  return {
+    rows: [], days: 7, loading: true,
+    async load() {
+      const r = await apiFetch('/api/v1/reports/uptime?days=' + this.days);
+      this.loading = false;
+      if (r) this.rows = r.data;
+    },
+  };
+}
+</script>
+{% endblock %}

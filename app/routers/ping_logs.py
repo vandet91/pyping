@@ -1,3 +1,4 @@
+from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func, delete
@@ -11,20 +12,23 @@ from app.utils.response import ok
 router = APIRouter(prefix="/logs", tags=["logs"])
 
 
+def _utc(value: datetime) -> datetime:
+    """Timestamps are stored as UTC without a timezone; a value without one is taken as UTC."""
+    return value.astimezone(timezone.utc).replace(tzinfo=None) if value.tzinfo else value
+
+
 @router.get("", response_model=dict)
 async def list_logs(
     device_id: int | None = None,
     status: str | None = None,
-    date_from: str | None = None,
-    date_to: str | None = None,
+    date_from: datetime | None = None,
+    date_to: datetime | None = None,
     search: str | None = None,
     page: int = Query(1, ge=1),
     page_size: int = Query(50, ge=1, le=200),
     session: AsyncSession = Depends(get_async_session),
     user=Depends(require_viewer),
 ):
-    from datetime import datetime
-
     q = (
         select(PingLog)
         .options(joinedload(PingLog.device))
@@ -35,9 +39,9 @@ async def list_logs(
     if status:
         q = q.where(PingLog.status == status)
     if date_from:
-        q = q.where(PingLog.timestamp >= datetime.fromisoformat(date_from))
+        q = q.where(PingLog.timestamp >= _utc(date_from))
     if date_to:
-        q = q.where(PingLog.timestamp <= datetime.fromisoformat(date_to))
+        q = q.where(PingLog.timestamp <= _utc(date_to))
     if search:
         q = q.join(Device, PingLog.device_id == Device.id).where(
             (Device.name.ilike(f"%{search}%")) | (Device.ip.ilike(f"%{search}%"))
@@ -79,7 +83,6 @@ async def clear_logs(
     session: AsyncSession = Depends(get_async_session),
     user=Depends(require_admin),
 ):
-    from datetime import datetime, timedelta
     q = delete(PingLog)
     if device_id:
         q = q.where(PingLog.device_id == device_id)

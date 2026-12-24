@@ -1,11 +1,11 @@
-﻿{% extends "base.html" %}
+{% extends "base.html" %}
 {% block title %}Alerts — {{ app_name }}{% endblock %}
 {% block page_title %}[ ALERT RULES ]{% endblock %}
 {% block content %}
 <div x-data="alertList()" x-init="load()">
 
   <div style="display:flex;justify-content:flex-end;margin-bottom:14px;">
-    <button @click="openNew()" class="nes-btn is-success">+ NEW RULE</button>
+    <button @click="openNew()" class="nes-btn is-success admin-only">+ NEW RULE</button>
   </div>
 
   <div class="retro-table-wrap" style="margin-bottom:20px;">
@@ -37,18 +37,18 @@
         </template>
         <template x-for="r in rules" :key="r.id">
           <tr>
-            <td style="font-size:12px;color:#adafbc;" x-text="r.id"></td>
-            <td><span class="retro-badge badge-blue" style="font-size:24px;"
-                      x-text="r.device_id ? 'DEV#'+r.device_id : 'ALL'"></span></td>
-            <td><span class="retro-badge badge-purple" style="font-size:24px;" x-text="r.trigger"></span></td>
-            <td><span class="retro-badge badge-gray" style="font-size:24px;" x-text="r.channel"></span></td>
+            <td style="font-size:12px;color:var(--muted);" x-text="r.id"></td>
+            <td><span class="retro-badge badge-blue" style="font-size:12px;"
+                      x-text="r.device_id ? (names[r.device_id] || '#'+r.device_id) : 'ALL DEVICES'"></span></td>
+            <td><span class="retro-badge badge-purple" style="font-size:12px;" x-text="{device_down:'GOES DOWN',device_up:'RECOVERS',response_slow:'SLOWER THAN '+r.threshold_ms+'MS'}[r.trigger]"></span></td>
+            <td><span class="retro-badge badge-gray" style="font-size:12px;" x-text="r.channel"></span></td>
             <td style="font-size:12px;" x-text="r.cooldown_minutes+'min'"></td>
             <td>
               <span class="retro-badge" :class="r.is_active?'badge-online':'badge-gray'"
                     x-text="r.is_active?'● ON':'○ OFF'"></span>
             </td>
             <td>
-              <div style="display:flex;gap:4px;">
+              <div class="admin-only" style="display:flex;gap:4px;">
                 <button @click="openEdit(r)" class="nes-btn is-warning btn-xs">EDIT</button>
                 <button @click="deleteRule(r)" class="nes-btn is-error btn-xs">DEL</button>
               </div>
@@ -65,24 +65,27 @@
       <h3 x-text="form.id ? '[ EDIT RULE ]' : '[ NEW RULE ]'"></h3>
       <form @submit.prevent="save()" style="display:flex;flex-direction:column;gap:12px;">
         <div>
-          <label class="retro-label">Device ID (blank = all devices)</label>
-          <input x-model="form.device_id" type="number" class="nes-input" style="width:100%;" />
+          <label class="retro-label" for="a-dev">Device</label>
+          <select id="a-dev" x-model="form.device_id" class="field">
+            <option value="">All devices</option>
+            <template x-for="d in devices" :key="d.id"><option :value="d.id" x-text="d.name + ' (' + d.ip + ')'" :selected="d.id == form.device_id"></option></template>
+          </select>
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="retro-label">Trigger</label>
             <div class="nes-select"><select x-model="form.trigger" style="width:100%;">
-              <option value="device_down">device_down</option>
-              <option value="device_up">device_up</option>
-              <option value="response_slow">response_slow</option>
+              <option value="device_down">Goes down</option>
+              <option value="device_up">Recovers</option>
+              <option value="response_slow">Responds slowly</option>
             </select></div>
           </div>
           <div>
             <label class="retro-label">Channel</label>
             <div class="nes-select"><select x-model="form.channel" style="width:100%;">
-              <option value="email">email</option>
-              <option value="telegram">telegram</option>
-              <option value="both">both</option>
+              <option value="email">Email</option>
+              <option value="telegram">Telegram</option>
+              <option value="both">Email and Telegram</option>
             </select></div>
           </div>
         </div>
@@ -92,7 +95,7 @@
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="retro-label">Consecutive Failures</label>
+            <label class="retro-label">Failed checks before alert</label>
             <input x-model="form.consecutive_failures" type="number" min="1" class="nes-input" style="width:100%;" />
           </div>
           <div>
@@ -109,7 +112,7 @@
           <input x-model="form.telegram_chat_ids" type="text" class="nes-input" style="width:100%;" />
         </div>
         <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:13px;">
-          <input type="checkbox" x-model="form.is_active" class="nes-checkbox" />
+          <input type="checkbox" x-model="form.is_active" />
           <span>ACTIVE</span>
         </label>
         <div style="display:flex;gap:10px;margin-top:4px;">
@@ -125,19 +128,23 @@
 <script>
 function alertList() {
   return {
-    rules: [], modal: false, loading: true,
-    form: { id:null,device_id:null,trigger:'device_down',threshold_ms:null,consecutive_failures:1,channel:'email',email_recipients:'',telegram_chat_ids:'',is_active:true,cooldown_minutes:60 },
+    rules: [], devices: [], names: {}, modal: false, loading: true,
+    form: { id:null,device_id:'',trigger:'device_down',threshold_ms:null,consecutive_failures:1,channel:'email',email_recipients:'',telegram_chat_ids:'',is_active:true,cooldown_minutes:60 },
     async load() {
       this.loading = true;
       const r = await apiFetch('/api/v1/alerts');
       if (r) this.rules = r.data;
+      const s = await apiFetch('/api/v1/dashboard/stats');
+      if (s) { this.devices = s.data.devices; this.names = Object.fromEntries(s.data.devices.map(d => [d.id, d.name])); }
       this.loading = false;
     },
-    openNew() { this.form={id:null,device_id:null,trigger:'device_down',threshold_ms:null,consecutive_failures:1,channel:'email',email_recipients:'',telegram_chat_ids:'',is_active:true,cooldown_minutes:60}; this.modal=true; },
-    openEdit(r) { this.form={...r}; this.modal=true; },
+    openNew() { this.form={id:null,device_id:'',trigger:'device_down',threshold_ms:null,consecutive_failures:1,channel:'email',email_recipients:'',telegram_chat_ids:'',is_active:true,cooldown_minutes:60}; this.modal=true; },
+    openEdit(r) { this.form={...r, device_id: r.device_id || ''}; this.modal=true; },
     async save() {
       const url = this.form.id ? '/api/v1/alerts/'+this.form.id : '/api/v1/alerts';
-      await apiFetch(url, { method: this.form.id ? 'PUT' : 'POST', body: JSON.stringify(this.form) });
+      const body = {...this.form, device_id: this.form.device_id || null, threshold_ms: this.form.threshold_ms || null};
+      if (body.trigger === 'response_slow' && !body.threshold_ms) { toast('Enter a threshold in ms', 'error'); return; }
+      if (!await apiFetch(url, { method: this.form.id ? 'PUT' : 'POST', body: JSON.stringify(body) })) return;
       this.modal=false; await this.load();
     },
     async deleteRule(r) {

@@ -9,7 +9,12 @@ A production-ready Python network monitoring application with async ICMP ping, p
 - **Auto Ping** — APScheduler pings all devices on a configurable interval (10s – 1h)
 - **Ping Center** — Ping all, by device type, by location, or single device on demand
 - **Ping Logs** — Full history with device name, IP, type, location, response time
-- **Alerts** — Email & Telegram notifications when devices go down or recover
+- **Dashboard** — Live device wall by location, 24h response chart and availability strip (refreshes every 15s)
+- **Incidents** — Every outage recorded with start, duration and cause; acknowledge with a note
+- **Uptime Report** — Availability per device over 24h / 7 / 30 / 90 days, with CSV export
+- **Discover** — Scan a private network (up to /22) and add the devices that answer
+- **Maintenance** — Mute alerts for one device or all of them for a set time
+- **Alerts** — Email & Telegram notifications when devices go down, recover or respond slowly; cooldown is per device
 - **Telegram Bot** — `/pingall`, `/ping`, `/status`, `/devices`, `/scan`, and more
 - **Import / Export** — CSV, XLSX, JSON, YAML device import and export
 - **User Management** — Admin / Viewer roles, activate/deactivate, reset password
@@ -134,7 +139,8 @@ This sets `is_superuser = True` for all admin-role accounts in the database.
 | `/devices offline` | Only offline devices |
 | `/scan <ip_or_name> [ports]` | Port scan a device |
 | `/alerts` | Show active alert rules |
-| `/mute <device> <minutes>` | Mute alerts for a device |
+| `/incidents` | Devices that are down now, and for how long |
+| `/mute <device\|all> <minutes>` | Mute alerts for a device, or all of them |
 | `/pause` | Pause auto-ping scheduler |
 | `/resume` | Resume auto-ping scheduler |
 | `/help` | Show all commands |
@@ -234,7 +240,18 @@ POST   /scheduler/trigger              Run ping cycle now (force)  [admin]
 POST   /import                         Upload import file  [admin]
 GET    /export?format=csv|xlsx|json|yaml   Download export
 
-GET    /dashboard/stats                Summary stats + 24h ping history
+GET    /dashboard/stats                Summary stats, active devices, 24h history in 30-minute buckets
+
+GET    /devices/{id}/uptime            Uptime for 24h / 7 days / 30 days + 24h history
+GET    /incidents                      Outages (state=all|open|resolved, device_id, page)
+POST   /incidents/{id}/acknowledge     Acknowledge with an optional note  [admin]
+GET    /maintenance                    Active alert mutes
+POST   /maintenance                    Mute alerts (minutes, optional device_id, reason)  [admin]
+DELETE /maintenance/{id}               End a mute early  [admin]
+GET    /reports/uptime                 Availability per device (days, format=json|csv)
+GET    /discovery/suggest              This server's network  [admin]
+POST   /discovery/scan                 Ping a private network (cidr)  [admin]
+POST   /discovery/add                  Add several devices  [admin]
 
 GET    /users-admin                    List all users  [admin]
 PUT    /users-admin/{id}/role          Change user role  [admin]
@@ -256,13 +273,14 @@ DATABASE_URL=postgresql+asyncpg://user:password@localhost/pyping
 # Install asyncpg driver
 pip install asyncpg
 
-# Run with multiple workers
-uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 4
+# Use one worker: the scheduler and Telegram bot run inside the app
+uvicorn app.main:app --host 0.0.0.0 --port 8000
 ```
 
 - Place behind **nginx** or **Caddy** with HTTPS
 - Use **systemd** or **supervisor** to keep the process running
-- For multi-worker deployments, APScheduler should only run in one worker — use an external lock or run the scheduler as a separate process
+- Turn off **Allow registration** in Settings once everyone has an account
+- Set **Log retention days** in Settings to stop the ping log growing forever (default 0 keeps everything)
 
 ---
 
@@ -278,6 +296,7 @@ pyping/
 │   ├── services/        # Ping engine, alert service, import/export
 │   ├── scheduler/       # APScheduler tasks
 │   ├── telegram/        # Telegram bot handlers
+│   ├── static/          # Shared CSS and JavaScript
 │   ├── templates/       # Jinja2 HTML templates (Tailwind + Alpine.js)
 │   ├── config.py        # Settings from .env
 │   ├── database.py      # Async SQLAlchemy engine

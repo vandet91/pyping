@@ -1,4 +1,4 @@
-﻿{% extends "base.html" %}
+{% extends "base.html" %}
 {% block title %}Devices — {{ app_name }}{% endblock %}
 {% block page_title %}[ DEVICES ]{% endblock %}
 {% block content %}
@@ -6,10 +6,10 @@
 
   <!-- Toolbar -->
   <div class="retro-toolbar">
-    <input x-model="search" @input.debounce.400ms="load()" type="text"
-           placeholder="SEARCH NAME / IP..." class="nes-input" style="width:180px;" />
+    <input x-model="search" @input.debounce.400ms="page=1; load()" type="text"
+           placeholder="SEARCH..." class="nes-input" style="width:180px;" />
     <div class="nes-select" style="width:140px;">
-      <select x-model="filterStatus" @change="load()" style="font-size:12px;width:100%;">
+      <select x-model="filterStatus" @change="page=1; load()" style="font-size:12px;width:100%;">
         <option value="">ALL STATUS</option>
         <option value="online">■ ONLINE</option>
         <option value="offline">■ OFFLINE</option>
@@ -17,17 +17,13 @@
       </select>
     </div>
     <div class="nes-select" style="width:140px;">
-      <select x-model="filterType" @change="load()" style="font-size:12px;width:100%;">
+      <select x-model="filterType" @change="page=1; load()" style="font-size:12px;width:100%;">
         <option value="">ALL TYPES</option>
-        <optgroup label="Network"><option>router</option><option>switch</option><option>access_point</option><option>firewall</option><option>load_balancer</option><option>modem</option><option>vpn_gateway</option><option>wireless_controller</option></optgroup>
-        <optgroup label="Servers"><option>server</option><option>web_server</option><option>database_server</option><option>mail_server</option><option>dns_server</option><option>file_server</option><option>hypervisor</option></optgroup>
-        <optgroup label="Storage"><option>nas</option><option>san</option></optgroup>
-        <optgroup label="End Devices"><option>workstation</option><option>laptop</option><option>tablet</option><option>phone</option><option>voip_phone</option></optgroup>
-        <optgroup label="Other"><option>camera</option><option>nvr</option><option>ups</option><option>iot</option><option>pos</option><option>other</option></optgroup>
+        {% include "partials/type_options.html" %}
       </select>
     </div>
     <div style="flex:1;"></div>
-    <a href="/devices/new" class="nes-btn is-success btn-sm">+ ADD</a>
+    <a href="/devices/new" class="nes-btn is-success btn-sm admin-only">+ ADD</a>
     <button @click="exportCsv()" class="nes-btn btn-sm">↓ CSV</button>
   </div>
 
@@ -53,7 +49,7 @@
           <template x-for="i in 8" :key="i">
             <tr>
               <td colspan="10" style="padding:8px 12px;">
-                <div class="skeleton" style="height:12px;" :style="`width:${60+i*4}%`"></div>
+                <div class="skeleton" style="height:12px;" :style="{ width: `${60+i*4}%` }"></div>
               </td>
             </tr>
           </template>
@@ -71,18 +67,18 @@
         <template x-for="d in devices" :key="d.id">
           <tr>
             <td><input type="checkbox" :value="d.id" x-model="selected" /></td>
-            <td style="color:#adafbc;font-size:12px;" x-text="d.no"></td>
+            <td style="color:var(--muted);font-size:12px;" x-text="d.no"></td>
             <td>
               <a :href="'/devices/' + d.id"
-                 style="color:#209cee;text-decoration:none;font-size:13px;"
+                 style="color:var(--link);text-decoration:none;font-size:13px;"
                  x-text="d.name"></a>
             </td>
             <td><span class="ip-chip" x-text="d.ip"></span></td>
             <td>
-              <span class="retro-badge badge-blue" style="font-size:24px;"
-                    x-text="d.device_type"></span>
+              <span class="retro-badge badge-blue" style="font-size:12px;"
+                    x-text="d.device_type.replace(/_/g, ' ')"></span>
             </td>
-            <td style="font-size:12px;color:#666;" x-text="d.location || '—'"></td>
+            <td style="font-size:12px;color:var(--muted);" x-text="d.location || '—'"></td>
             <td>
               <span class="retro-badge"
                 :class="d.status==='online' ? 'badge-online' : d.status==='offline' ? 'badge-offline' : 'badge-gray'">
@@ -91,13 +87,13 @@
                 <span x-text="(d.status||'unknown').toUpperCase()"></span>
               </span>
             </td>
-            <td style="font-size:12px;color:#555;" x-text="d.last_response_ms ? d.last_response_ms.toFixed(1)+'ms' : '—'"></td>
-            <td style="font-size:12px;color:#adafbc;" x-text="d.last_seen ? formatDate(d.last_seen) : '—'"></td>
+            <td style="font-size:12px;color:var(--muted);" x-text="formatMs(d.last_response_ms)"></td>
+            <td style="font-size:12px;color:var(--muted);" x-text="d.last_seen ? formatDate(d.last_seen) : '—'"></td>
             <td>
               <div style="display:flex;gap:4px;flex-wrap:wrap;">
                 <button @click="pingDevice(d)" class="nes-btn is-primary btn-xs">PING</button>
-                <a :href="'/devices/'+d.id+'/edit'" class="nes-btn is-warning btn-xs">EDIT</a>
-                <button @click="deleteDevice(d)" class="nes-btn is-error btn-xs">DEL</button>
+                <a :href="'/devices/'+d.id+'/edit'" class="nes-btn is-warning btn-xs admin-only">EDIT</a>
+                <button @click="deleteDevice(d)" class="nes-btn is-error btn-xs admin-only">DEL</button>
               </div>
             </td>
           </tr>
@@ -109,13 +105,13 @@
   <!-- Footer row -->
   <div style="display:flex;align-items:center;justify-content:space-between;margin-top:14px;flex-wrap:wrap;gap:10px;">
     <div style="display:flex;align-items:center;gap:8px;">
-      <span x-show="selected.length === 0" style="font-size:12px;color:#adafbc;"
+      <span x-show="selected.length === 0" style="font-size:12px;color:var(--muted);"
             x-text="(pagination.total ?? 0) + ' DEVICES'"></span>
       <template x-if="selected.length > 0">
         <div style="display:flex;align-items:center;gap:8px;">
           <span style="font-size:12px;" x-text="selected.length + ' SELECTED'"></span>
           <button @click="pingSelected()" class="nes-btn is-primary btn-xs">PING ALL</button>
-          <button @click="deleteSelected()" class="nes-btn is-error btn-xs">DELETE</button>
+          <button @click="deleteSelected()" class="nes-btn is-error btn-xs admin-only">DELETE</button>
         </div>
       </template>
     </div>
@@ -126,19 +122,15 @@
     </div>
   </div>
 
-  <!-- Toast -->
-  <div x-show="toast" x-cloak
-       style="position:fixed;bottom:20px;right:20px;z-index:99999;padding:10px 14px;font-family:'Segoe UI',Arial,sans-serif;font-size:13px;background:#209cee;color:#fff;border:4px solid #000;box-shadow:6px 6px 0 #000;"
-       x-text="toast"></div>
 </div>
 
 <script>
 function deviceList() {
   return {
     devices: [], pagination: {}, selected: [], page: 1,
-    search: '', filterStatus: '', filterType: '', toast: '', loading: true,
+    search: '', filterStatus: '', filterType: '', loading: true,
     async load() {
-      this.loading = true;
+      this.loading = !this.devices.length;
       const params = new URLSearchParams({ page: this.page, page_size: 20 });
       if (this.search) params.set('search', this.search);
       if (this.filterStatus) params.set('status', this.filterStatus);
@@ -152,15 +144,16 @@ function deviceList() {
     async pingDevice(d) {
       this.showToast('PINGING ' + d.name + '...');
       const r = await apiFetch('/api/v1/devices/' + d.id + '/ping', { method: 'POST' });
-      if (r) { d.status = r.data.status; d.last_response_ms = r.data.response_ms; }
-      this.showToast(d.name + ': ' + (r?.data?.status?.toUpperCase() ?? 'DONE') + ' ' + (r?.data?.response_ms ? r.data.response_ms.toFixed(1)+'ms' : ''));
+      if (!r) return;
+      d.status = r.data.status; d.last_response_ms = r.data.response_ms;
+      this.showToast(d.name + ': ' + r.data.status.toUpperCase() + ' ' + (r.data.response_ms !== null ? formatMs(r.data.response_ms) : ''));
     },
     async deleteDevice(d) {
       if (!confirm('DELETE ' + d.name + '?')) return;
       await apiFetch('/api/v1/devices/' + d.id, { method: 'DELETE' });
       await this.load();
     },
-    async pingSelected() { for (const id of this.selected) { await apiFetch('/api/v1/devices/'+id+'/ping', { method: 'POST' }); } await this.load(); },
+    async pingSelected() { const r = await apiFetch('/api/v1/devices/ping-bulk', { method: 'POST', body: JSON.stringify({ ids: this.selected.map(Number) }) }); if (r) toast(r.message); await this.load(); },
     async deleteSelected() {
       if (!confirm('DELETE ' + this.selected.length + ' DEVICES?')) return;
       for (const id of this.selected) { await apiFetch('/api/v1/devices/'+id, { method: 'DELETE' }); }
@@ -169,16 +162,8 @@ function deviceList() {
     toggleAll(e) { this.selected = e.target.checked ? this.devices.map(d => d.id) : []; },
     prevPage() { if (this.page > 1) { this.page--; this.load(); } },
     nextPage() { if (this.page < this.pagination.total_pages) { this.page++; this.load(); } },
-    async exportCsv() {
-      const token = getToken();
-      const res = await fetch('/api/v1/export?format=csv', { headers: token ? { Authorization: 'Bearer ' + token } : {} });
-      if (!res.ok) { this.showToast('EXPORT FAILED: ' + res.status); return; }
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a'); a.href = url; a.download = 'devices.csv';
-      document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
-    },
-    showToast(msg) { this.toast = msg; setTimeout(() => this.toast = '', 3000); },
+    exportCsv() { downloadFile('/api/v1/export?format=csv', 'devices.csv'); },
+    showToast(msg, type) { toast(msg, type); },
   };
 }
 </script>

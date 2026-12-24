@@ -30,6 +30,7 @@ def _normalize_headers(headers: List[str]) -> Dict[str, str]:
 
 
 def _validate_row(row: Dict[str, Any]) -> Tuple[bool, str]:
+    from app.models.device import DeviceType
     if not row.get("name"):
         return False, "Missing name"
     ip = row.get("ip", "")
@@ -37,18 +38,33 @@ def _validate_row(row: Dict[str, Any]) -> Tuple[bool, str]:
         ipaddress.ip_address(str(ip).strip())
     except ValueError:
         return False, f"Invalid IP: {ip}"
+    device_type = row.get("device_type")
+    if device_type and device_type not in {t.value for t in DeviceType}:
+        return False, f"Unknown device type: {device_type}"
     return True, ""
 
 
-def _coerce_row(raw: Dict[str, str], mapping: Dict[str, str]) -> Dict[str, Any]:
+def _coerce_row(raw: Dict[str, Any], mapping: Dict[str, str]) -> Dict[str, Any]:
     row: Dict[str, Any] = {}
     for orig, field in mapping.items():
-        val = raw.get(orig, "").strip()
+        val = raw.get(orig)
+        val = "" if val is None else str(val).strip()
         if field == "is_exception":
             row[field] = val.lower() in ("true", "1", "yes")
+        elif field == "device_type":
+            row[field] = val.lower().replace(" ", "_").replace("-", "_") or None
         else:
             row[field] = val if val else None
     return row
+
+
+def _rows_from_data(data: Any) -> List[Dict[str, Any]]:
+    """Rows of a parsed JSON/YAML file, accepting the same column names as CSV (and our own exports)."""
+    if isinstance(data, dict):
+        data = data.get("devices")
+    if not isinstance(data, list) or not all(isinstance(r, dict) for r in data):
+        raise ValueError("Expected a list of devices")
+    return [_coerce_row(r, _normalize_headers([k for k in r if isinstance(k, str)])) for r in data]
 
 
 async def parse_csv(content: bytes) -> List[Dict[str, Any]]:
@@ -76,22 +92,12 @@ async def parse_excel(content: bytes) -> List[Dict[str, Any]]:
 
 
 async def parse_json(content: bytes) -> List[Dict[str, Any]]:
-    data = json.loads(content.decode())
-    if isinstance(data, list):
-        return data
-    if isinstance(data, dict) and "devices" in data:
-        return data["devices"]
-    return []
+    return _rows_from_data(json.loads(content.decode("utf-8-sig")))
 
 
 async def parse_yaml(content: bytes) -> List[Dict[str, Any]]:
     import yaml
-    data = yaml.safe_load(content.decode())
-    if isinstance(data, list):
-        return data
-    if isinstance(data, dict) and "devices" in data:
-        return data["devices"]
-    return []
+    return _rows_from_data(yaml.safe_load(content.decode("utf-8-sig")))
 
 
 async def parse_docx(content: bytes) -> List[Dict[str, Any]]:
@@ -119,7 +125,13 @@ async def import_devices(content: bytes, filename: str, upsert: bool, session) -
     if not parser:
         return {"imported": 0, "skipped": 0, "errors": [{"row": 0, "reason": f"Unsupported format: {ext}"}]}
 
-    rows = await parser(content)
+    try:
+        rows = await parser(content)
+    except ValueError as e:
+        raise ValueError(f"Could not read {filename}: {e}")
+    except Exception:
+        logger.exception("Import failed")
+        raise ValueError(f"Could not read {filename} — is it a valid {ext.upper()} file?")
     imported = skipped = 0
     errors = []
 
@@ -137,7 +149,12 @@ async def import_devices(content: bytes, filename: str, upsert: bool, session) -
         existing_result = await session.execute(
             select(Device).where((Device.name == row["name"]) | (Device.ip == row["ip"]))
         )
-        existing = existing_result.scalar_one_or_none()
+        matches = existing_result.scalars().all()
+        if len(matches) > 1:
+            errors.append({"row": i, "reason": f"Name and IP belong to different devices: {row['name']} / {row['ip']}"})
+            skipped += 1
+            continue
+        existing = matches[0] if matches else None
 
         if existing and upsert:
             for k, v in row.items():

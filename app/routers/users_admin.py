@@ -44,6 +44,8 @@ async def update_role(
     new_role = body.get("role")
     if new_role not in ("admin", "viewer"):
         raise HTTPException(400, "Role must be 'admin' or 'viewer'")
+    if u.id == current.id and new_role != "admin":
+        raise HTTPException(400, "Cannot remove your own admin role")
     u.role = UserRole(new_role)
     if new_role == "admin":
         u.is_superuser = True

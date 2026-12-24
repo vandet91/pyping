@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Discover — {{ app_name }}{% endblock %}
+{% block page_title %}[ DISCOVER DEVICES ]{% endblock %}
+{% block content %}
+<div x-data="discovery()" x-init="init()">
+  <form @submit.prevent="scan()" class="panel">
+    <h2>SCAN A NETWORK</h2>
+    <div class="row">
+      <input x-model="cidr" required aria-label="Network" type="text" placeholder="192.168.1.0/24" class="field" style="width:220px;" />
+      <button class="nes-btn is-primary" :disabled="scanning" x-text="scanning ? 'SCANNING...' : '► SCAN'"></button>
+      <span class="small muted" x-text="scanning ? 'Pinging every address. A /24 takes about 10 seconds.' : 'Pings every address in a private network, up to /22.'"></span>
+    </div>
+  </form>
+
+  <div x-show="hosts" x-cloak>
+    <div class="row" style="margin-bottom:12px;">
+      <strong x-text="summary"></strong>
+      <div class="spacer"></div>
+      <input x-show="fresh.length" x-model.trim="location" type="text" aria-label="Location" placeholder="Location (optional)" class="field" style="width:200px;" />
+      <button x-show="fresh.length" @click="add()" :disabled="!chosen.length" class="nes-btn is-success btn-sm" x-text="'+ ADD ' + chosen.length"></button>
+    </div>
+    <div class="retro-table-wrap">
+      <table class="retro-table">
+        <thead><tr><th><input type="checkbox" aria-label="Select all" :checked="fresh.length && chosen.length === fresh.length" @change="fresh.forEach(h => h.pick = $event.target.checked)" /></th><th>IP</th><th>NAME</th><th>TYPE</th><th>RESPONSE</th></tr></thead>
+        <tbody>
+          <template x-for="h in hosts || []" :key="h.ip">
+            <tr>
+              <td><input x-show="!h.known_as" type="checkbox" :aria-label="'Add ' + h.ip" x-model="h.pick" /></td>
+              <td><span class="ip-chip" x-text="h.ip"></span></td>
+              <td>
+                <span x-show="h.known_as" class="muted" x-text="'Already added as ' + h.known_as"></span>
+                <input x-show="!h.known_as" x-model="h.name" type="text" aria-label="Name" class="field" />
+              </td>
+              <td><select x-show="!h.known_as" x-model="h.device_type" aria-label="Type" class="field">{% include "partials/type_options.html" %}</select></td>
+              <td x-text="formatMs(h.response_ms)"></td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+function discovery() {
+  return {
+    cidr: '', scanning: false, hosts: null, location: '',
+    async init() {
+      const r = await apiFetch('/api/v1/discovery/suggest');
+      if (r && !this.cidr) this.cidr = r.data.cidr;
+    },
+    get fresh() { return (this.hosts || []).filter(h => !h.known_as); },
+    get chosen() { return this.fresh.filter(h => h.pick && h.name.trim()); },
+    get summary() {
+      const n = (this.hosts || []).length;
+      return n ? n + (n === 1 ? ' host' : ' hosts') + ' answered, ' + this.fresh.length + ' new' : 'No hosts answered. Some devices ignore pings.';
+    },
+    async scan() {
+      this.scanning = true; this.hosts = null;
+      const r = await apiFetch('/api/v1/discovery/scan', { method: 'POST', body: JSON.stringify({ cidr: this.cidr }) });
+      this.scanning = false;
+      if (r) this.hosts = r.data.map(h => ({ ...h, name: h.hostname || h.ip, device_type: 'other', pick: !h.known_as }));
+    },
+    async add() {
+      const devices = this.chosen.map(h => ({ name: h.name.trim(), ip: h.ip, device_type: h.device_type, location: this.location || null }));
+      const r = await apiFetch('/api/v1/discovery/add', { method: 'POST', body: JSON.stringify({ devices }) });
+      if (!r) return;
+      const skipped = r.data.skipped;
+      toast(r.message + (skipped.length ? '. Skipped, name or IP already used: ' + skipped.join(', ') : ''));
+      for (const h of this.chosen) if (!skipped.includes(h.name.trim() + ' (' + h.ip + ')')) h.known_as = h.name.trim();
+    },
+  };
+}
+</script>
+{% endblock %}

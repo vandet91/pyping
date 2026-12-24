@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title %}Incidents — {{ app_name }}{% endblock %}
+{% block page_title %}[ INCIDENTS ]{% endblock %}
+{% block content %}
+<div x-data="incidentList()" x-init="load(); loadMutes()">
+  <div class="row" style="margin-bottom:14px;">
+    <template x-for="f in [['open','DOWN NOW'],['resolved','RESOLVED'],['all','ALL']]" :key="f[0]">
+      <button class="chip-btn" :class="state === f[0] ? 'on' : ''" @click="state = f[0]; page = 1; load()" x-text="f[1]"></button>
+    </template>
+    <div class="spacer"></div>
+    <button @click="muteAll()" class="nes-btn btn-sm admin-only">MUTE ALL ALERTS</button>
+  </div>
+
+  <template x-for="m in mutes" :key="m.id">
+    <div class="note row" style="margin-bottom:10px;">
+      <span x-text="'Alerts muted for ' + (m.device_name || 'all devices') + ' until ' + formatDate(m.ends_at) + (m.reason ? ' — ' + m.reason : '')"></span>
+      <div class="spacer"></div>
+      <button @click="endMute(m)" class="nes-btn btn-xs admin-only">END NOW</button>
+    </div>
+  </template>
+
+  <div class="retro-table-wrap">
+    <table class="retro-table">
+      <thead><tr><th>STATE</th><th>DEVICE</th><th>STARTED</th><th>LASTED</th><th>CAUSE</th><th>ACKNOWLEDGED</th></tr></thead>
+      <tbody>
+        <template x-if="!loading && !rows.length">
+          <tr><td colspan="6"><div class="retro-empty"><span class="retro-empty-icon">■</span>
+            <div class="retro-empty-text" x-text="state === 'open' ? 'Nothing is down.' : 'No outages recorded yet.'"></div></div></td></tr>
+        </template>
+        <template x-for="i in rows" :key="i.id">
+          <tr>
+            <td><span class="retro-badge" :class="i.resolved_at ? 'badge-online' : 'badge-offline'" x-text="i.resolved_at ? 'RESOLVED' : 'DOWN'"></span></td>
+            <td><a :href="'/devices/' + i.device_id" x-text="i.device_name"></a><div class="small muted" x-text="i.device_ip + (i.location ? ' · ' + i.location : '')"></div></td>
+            <td x-text="formatDate(i.started_at)"></td>
+            <td class="num" x-text="formatDuration(i.duration_seconds)"></td>
+            <td x-text="i.cause || '—'"></td>
+            <td>
+              <template x-if="i.acknowledged_at"><div class="small"><span x-text="i.acknowledged_by"></span><div class="muted" x-text="i.note || ''"></div></div></template>
+              <button x-show="!i.acknowledged_at" @click="ack(i)" class="nes-btn btn-xs admin-only">ACKNOWLEDGE</button>
+            </td>
+          </tr>
+        </template>
+      </tbody>
+    </table>
+  </div>
+  <div class="row" style="margin-top:12px;">
+    <span class="small muted" x-text="total + (total === 1 ? ' incident' : ' incidents')"></span>
+    <div class="spacer"></div>
+    <button @click="page--; load()" :disabled="page <= 1" class="retro-page-btn" aria-label="Previous page">◄</button>
+    <span class="small" x-text="page + ' / ' + pages"></span>
+    <button @click="page++; load()" :disabled="page >= pages" class="retro-page-btn" aria-label="Next page">►</button>
+  </div>
+</div>
+
+<script>
+function incidentList() {
+  return {
+    rows: [], mutes: [], state: 'open', page: 1, pages: 1, total: 0, loading: true,
+    async load() {
+      const r = await apiFetch('/api/v1/incidents?state=' + this.state + '&page=' + this.page);
+      this.loading = false;
+      if (r) { this.rows = r.data; this.pages = r.pagination.total_pages; this.total = r.pagination.total; }
+    },
+    async loadMutes() {
+      const r = await apiFetch('/api/v1/maintenance');
+      if (r) this.mutes = r.data;
+    },
+    async ack(i) {
+      const note = prompt('Add a note (optional):', '');
+      if (note === null) return;
+      const r = await apiFetch('/api/v1/incidents/' + i.id + '/acknowledge', { method: 'POST', body: JSON.stringify({ note }) });
+      if (r) { toast(r.message); this.load(); }
+    },
+    async muteAll() {
+      const minutes = parseInt(prompt('Mute alerts for ALL devices for how many minutes?', '60'), 10);
+      if (!minutes) return;
+      const r = await apiFetch('/api/v1/maintenance', { method: 'POST', body: JSON.stringify({ minutes }) });
+      if (r) { toast(r.message); this.loadMutes(); }
+    },
+    async endMute(m) {
+      const r = await apiFetch('/api/v1/maintenance/' + m.id, { method: 'DELETE' });
+      if (r) { toast(r.message); this.loadMutes(); }
+    },
+  };
+}
+</script>
+{% endblock %}

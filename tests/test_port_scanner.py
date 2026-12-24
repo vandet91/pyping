@@ -34,3 +34,9 @@ async def test_scan_localhost_port_closed():
     assert len(results) == 1
     assert results[0]["port"] == 19999
     assert results[0]["state"] in ("closed", "filtered", "timeout")
+
+
+def test_bad_port_specs_are_rejected():
+    for spec in ("abc", "0", "70000", "100-50", "1-99999999"):
+        with pytest.raises(ValueError):
+            resolve_ports(spec)

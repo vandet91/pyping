@@ -77,6 +77,6 @@ class Device(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
-    ping_logs: Mapped[list["PingLog"]] = relationship("PingLog", back_populates="device", cascade="all, delete-orphan")
-    alert_rules: Mapped[list["AlertRule"]] = relationship("AlertRule", back_populates="device", cascade="all, delete-orphan")
-    port_scan_results: Mapped[list["PortScanResult"]] = relationship("PortScanResult", back_populates="device", cascade="all, delete-orphan")
+    ping_logs: Mapped[list["PingLog"]] = relationship("PingLog", back_populates="device", cascade="all, delete-orphan", passive_deletes=True)
+    alert_rules: Mapped[list["AlertRule"]] = relationship("AlertRule", back_populates="device", cascade="all, delete-orphan", passive_deletes=True)
+    port_scan_results: Mapped[list["PortScanResult"]] = relationship("PortScanResult", back_populates="device", cascade="all, delete-orphan", passive_deletes=True)

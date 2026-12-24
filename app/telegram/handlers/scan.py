@@ -1,3 +1,4 @@
+from html import escape
 from telegram import Update
 from telegram.ext import ContextTypes
 from app.database import async_session_maker
@@ -15,19 +16,23 @@ async def handle_scan(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
 
     async with async_session_maker() as session:
         result = await session.execute(select(Device).where((Device.ip == query) | (Device.name == query)))
-        device = result.scalar_one_or_none()
+        device = result.scalars().first()
 
     ip = device.ip if device else query
     name = device.name if device else query
 
     await update.message.reply_text(f"Scanning {name} ({ip}) ports: {ports_spec}...")
     from app.services.port_scanner import scan_ports
-    results = await scan_ports(ip, ports_spec)
+    try:
+        results = await scan_ports(ip, ports_spec)
+    except ValueError as e:
+        await update.message.reply_text(str(e))
+        return
     open_ports = [r for r in results if r["state"] == "open"]
     if not open_ports:
         await update.message.reply_text(f"No open ports found on {name}.")
         return
-    lines = [f"🔓 <b>Open ports on {name}</b>"]
+    lines = [f"🔓 <b>Open ports on {escape(name)}</b>"]
     for r in open_ports[:20]:
         svc = f" ({r['service_name']})" if r["service_name"] else ""
         ms = f" {r['response_ms']:.0f}ms" if r["response_ms"] else ""

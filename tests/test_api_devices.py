@@ -82,7 +82,7 @@ async def test_manual_ping(client):
     create = await client.post("/api/v1/devices", json={"name": "PingMe", "ip": "10.0.3.3"})
     dev_id = create.json()["data"]["id"]
     from app.models.ping_log import PingStatus
-    with patch("app.routers.devices.ping_one", new=AsyncMock(return_value=(PingStatus.online, 2.5, None))):
+    with patch("app.services.ping_service.ping_one", new=AsyncMock(return_value=(PingStatus.online, 2.5, None))):
         r = await client.post(f"/api/v1/devices/{dev_id}/ping")
     assert r.status_code == 200
     assert r.json()["data"]["status"] == "online"

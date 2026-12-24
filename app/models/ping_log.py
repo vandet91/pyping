@@ -1,6 +1,6 @@
 import enum
 from datetime import datetime
-from sqlalchemy import Integer, Float, String, DateTime, Enum, ForeignKey, Text
+from sqlalchemy import Integer, Float, String, DateTime, Enum, ForeignKey, Index, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.database import Base
 
@@ -13,6 +13,10 @@ class PingStatus(str, enum.Enum):
 
 class PingLog(Base):
     __tablename__ = "ping_logs"
+    __table_args__ = (
+        Index("ix_ping_logs_timestamp", "timestamp"),
+        Index("ix_ping_logs_device_timestamp", "device_id", "timestamp"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     device_id: Mapped[int] = mapped_column(Integer, ForeignKey("devices.id", ondelete="CASCADE"), nullable=False)

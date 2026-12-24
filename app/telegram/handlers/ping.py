@@ -1,4 +1,4 @@
-import asyncio
+from html import escape
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import ContextTypes
 from app.database import async_session_maker
@@ -9,38 +9,40 @@ from app.models.device import Device
 # ─── helpers ────────────────────────────────────────────────────────────────
 
 async def _ping_devices(devices: list) -> tuple[list, list]:
-    """Ping a list of devices concurrently. Returns (online, offline)."""
-    from app.services.ping_service import ping_one
-    sem = asyncio.Semaphore(20)
-
-    async def _one(d):
-        async with sem:
-            status, ms, err = await ping_one(d)
-            return d, status, ms, err
-
-    results = await asyncio.gather(*[_one(d) for d in devices], return_exceptions=True)
-    online, offline = [], []
-    for r in results:
-        if isinstance(r, Exception):
-            continue
-        d, status, ms, err = r
-        s = status.value if hasattr(status, "value") else str(status)
-        if s == "online":
-            online.append((d, ms))
-        else:
-            offline.append((d, err))
+    """Ping devices and store the results. Returns (online, offline)."""
+    from app.services.ping_service import ping_and_record
+    async with async_session_maker() as session:
+        results = await ping_and_record(session, devices)
+    online = [(r.device, r.response_ms) for r in results if r.status.value == "online"]
+    offline = [(r.device, r.error) for r in results if r.status.value != "online"]
     return online, offline
+
+
+async def ping_text(session, device: Device) -> str:
+    """Ping one device, store the result and describe it."""
+    from app.services.ping_service import ping_and_record
+    results = await ping_and_record(session, [device])
+    if not results:
+        return "Device not found."
+    r = results[0]
+    icon = "🟢" if r.status.value == "online" else "🔴"
+    text = f"{icon} <b>{escape(device.name)}</b> ({device.ip})\nStatus: {r.status.value}"
+    if r.response_ms is not None:
+        text += f"\nResponse: {r.response_ms:.1f}ms"
+    if r.error:
+        text += f"\nError: {escape(r.error)}"
+    return text
 
 
 def _offline_text(offline: list, title: str) -> str:
     if not offline:
-        return f"✅ <b>{title}</b>\n\nAll devices are online!"
-    lines = [f"⚠️ <b>{title}</b> — {len(offline)} failed\n"]
+        return f"✅ <b>{escape(title)}</b>\n\nAll devices are online!"
+    lines = [f"⚠️ <b>{escape(title)}</b> — {len(offline)} failed\n"]
     for d, err in offline:
-        loc = f" [{d.location}]" if d.location else ""
-        lines.append(f"🔴 <b>{d.name}</b> ({d.ip}){loc}")
+        loc = f" [{escape(d.location)}]" if d.location else ""
+        lines.append(f"🔴 <b>{escape(d.name)}</b> ({d.ip}){loc}")
         if err:
-            lines.append(f"   └ {err}")
+            lines.append(f"   └ {escape(err)}")
     return "\n".join(lines)
 
 
@@ -70,19 +72,11 @@ async def handle_ping(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
         result = await session.execute(
             select(Device).where((Device.ip == query) | (Device.name == query))
         )
-        device = result.scalar_one_or_none()
+        device = result.scalars().first()
         if not device:
             await update.message.reply_text(f"Device '{query}' not found.")
             return
-        from app.services.ping_service import ping_one
-        status, ms, error = await ping_one(device)
-        s = status.value if hasattr(status, "value") else str(status)
-        icon = "🟢" if s == "online" else "🔴"
-        text = f"{icon} <b>{device.name}</b> ({device.ip})\nStatus: {s}"
-        if ms is not None:
-            text += f"\nResponse: {ms:.1f}ms"
-        if error:
-            text += f"\nError: {error}"
+        text = await ping_text(session, device)
         keyboard = InlineKeyboardMarkup([[
             InlineKeyboardButton("🔄 Ping Again", callback_data=f"ping:{device.id}")
         ]])

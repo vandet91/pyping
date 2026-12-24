@@ -1,0 +1,12 @@
+{% for group, types in [
+  ("Network", ["router","switch","access_point","firewall","load_balancer","modem","vpn_gateway","wireless_controller"]),
+  ("Servers", ["server","web_server","database_server","mail_server","dns_server","file_server","hypervisor"]),
+  ("Storage", ["nas","san"]),
+  ("End devices", ["workstation","laptop","tablet","phone","voip_phone"]),
+  ("Peripherals", ["printer","scanner"]),
+  ("Security", ["camera","nvr","dvr"]),
+  ("Power", ["ups","pdu"]),
+  ("Smart / IoT", ["iot","smart_tv","raspberry_pi","plc"]),
+  ("Other", ["pos","other"]),
+] %}<optgroup label="{{ group }}">{% for t in types %}<option value="{{ t }}">{{ t.replace("_", " ") }}</option>{% endfor %}</optgroup>
+{% endfor %}

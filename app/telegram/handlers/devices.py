@@ -1,3 +1,4 @@
+from html import escape
 from telegram import Update
 from telegram.ext import ContextTypes
 from app.database import async_session_maker
@@ -43,5 +44,5 @@ async def handle_devices(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
         _s = d.status.value if hasattr(d.status, "value") else d.status
         icon = "🟢" if _s == "online" else ("🔴" if _s == "offline" else "❓")
         ms = f" {d.last_response_ms:.0f}ms" if d.last_response_ms else ""
-        lines.append(f"{icon} <b>{d.name}</b> ({d.ip}){ms}")
+        lines.append(f"{icon} <b>{escape(d.name)}</b> ({d.ip}){ms}")
     await update.message.reply_html("\n".join(lines))

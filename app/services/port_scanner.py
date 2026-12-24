@@ -40,11 +40,14 @@ def resolve_ports(port_spec: str, max_ports: int = 1000) -> List[int]:
         part = part.strip()
         if not part:
             continue
-        if "-" in part:
-            start, end = part.split("-", 1)
-            ports.update(range(int(start), int(end) + 1))
-        else:
-            ports.add(int(part))
+        start, _, end = part.partition("-")
+        try:
+            first, last = int(start), int(end or start)
+        except ValueError:
+            raise ValueError(f"'{part}' is not a port, a range like 80-100, or web/db/remote/common")
+        if not 1 <= first <= last <= 65535:
+            raise ValueError(f"'{part}' is not a valid port range (1-65535)")
+        ports.update(range(first, last + 1))
     return sorted(ports)[:max_ports]
 
 
@@ -59,11 +62,11 @@ async def _scan_port(ip: str, port: int, timeout: float) -> dict:
         except Exception:
             pass
         return {"port": port, "state": "open", "service_name": SERVICE_MAP.get(port), "response_ms": round(elapsed, 2)}
-    except (asyncio.TimeoutError, ConnectionRefusedError):
+    except (asyncio.TimeoutError, ConnectionRefusedError) as e:
         elapsed = (time.monotonic() - start) * 1000
-        state = "timeout" if isinstance(Exception(), asyncio.TimeoutError) else "closed"
+        state = "closed" if isinstance(e, ConnectionRefusedError) else "timeout"
         return {"port": port, "state": state, "service_name": SERVICE_MAP.get(port), "response_ms": round(elapsed, 2)}
-    except Exception as e:
+    except Exception:
         return {"port": port, "state": "filtered", "service_name": SERVICE_MAP.get(port), "response_ms": None}
 
 

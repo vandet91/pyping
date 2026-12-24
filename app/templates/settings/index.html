@@ -1,4 +1,4 @@
-﻿{% extends "base.html" %}
+{% extends "base.html" %}
 {% block title %}Settings — {{ app_name }}{% endblock %}
 {% block page_title %}[ SETTINGS ]{% endblock %}
 {% block content %}
@@ -19,20 +19,29 @@
       </template>
       <template x-for="(s, idx) in settings" :key="s.key">
         <div style="display:flex;align-items:center;gap:10px;padding:10px 0;"
-             :style="idx < settings.length-1 ? 'border-bottom:2px dashed #ddd;' : ''">
+             :style="{ borderBottom: idx < settings.length-1 ? '2px dashed var(--hair)' : 'none' }">
           <div style="width:200px;flex-shrink:0;">
-            <div style="font-size:12px;color:#209cee;font-family:'Segoe UI',Arial,sans-serif;" x-text="s.key"></div>
-            <div style="font-size:24px;color:#adafbc;margin-top:3px;" x-text="s.description"></div>
+            <div style="font-size:12px;color:var(--link);font-family:'Segoe UI',Arial,sans-serif;" x-text="label(s.key)"></div>
+            <div style="font-size:12px;color:var(--muted);margin-top:3px;" x-text="s.description"></div>
           </div>
-          <input x-model="s.value" type="text" class="nes-input" style="flex:1;" />
-          <button @click="saveSetting(s)" class="nes-btn is-primary btn-sm">SAVE</button>
+          <template x-if="s.value === 'true' || s.value === 'false'">
+            <select x-model="s.value" @change="saveSetting(s)" :aria-label="label(s.key)" :disabled="!isAdmin()" class="field" style="flex:1;">
+              <option value="true">On</option><option value="false">Off</option>
+            </select>
+          </template>
+          <template x-if="s.value !== 'true' && s.value !== 'false'">
+            <div class="row" style="flex:1;flex-wrap:nowrap;">
+              <input x-model="s.value" type="number" min="0" :aria-label="label(s.key)" :disabled="!isAdmin()" @keydown.enter="saveSetting(s)" class="field" />
+              <button @click="saveSetting(s)" class="nes-btn is-primary btn-sm admin-only">SAVE</button>
+            </div>
+          </template>
         </div>
       </template>
     </div>
   </div>
 
   <!-- Scheduler -->
-  <div class="nes-container with-title" style="margin-bottom:20px;">
+  <div class="admin-only nes-container with-title" style="margin-bottom:20px;">
     <p class="title" style="font-size:13px;">SCHEDULER</p>
     <div style="display:flex;gap:10px;flex-wrap:wrap;">
       <button @click="pauseScheduler()"  class="nes-btn is-warning">⏸ PAUSE</button>
@@ -42,7 +51,7 @@
   </div>
 
   <!-- Test Connections -->
-  <div class="nes-container with-title" style="margin-bottom:20px;">
+  <div class="admin-only nes-container with-title" style="margin-bottom:20px;">
     <p class="title" style="font-size:13px;">TEST CONNECTIONS</p>
     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
       <button @click="testSmtp()" class="nes-btn">📧 TEST SMTP</button>
@@ -52,16 +61,13 @@
     </div>
   </div>
 
-  <!-- Toast -->
-  <div x-show="toast"
-       style="position:fixed;bottom:20px;right:20px;z-index:99999;padding:10px 14px;font-family:'Segoe UI',Arial,sans-serif;font-size:13px;background:#212529;color:#92cc41;border:4px solid #92cc41;box-shadow:6px 6px 0 #000;"
-       x-text="toast"></div>
 </div>
 
 <script>
+function label(key) { return key.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase()); }
 function settingsPage() {
   return {
-    settings: [], toast: '', testChatId: '', loading: true,
+    settings: [], testChatId: '', loading: true,
     async load() {
       this.loading = true;
       const r = await apiFetch('/api/v1/settings');
@@ -69,23 +75,23 @@ function settingsPage() {
       this.loading = false;
     },
     async saveSetting(s) {
-      await apiFetch('/api/v1/settings/'+s.key, { method:'PUT', body:JSON.stringify({value:s.value}) });
-      this.showToast('SAVED: '+s.key);
+      const r = await apiFetch('/api/v1/settings/'+s.key, { method:'PUT', body:JSON.stringify({value:String(s.value)}) });
+      if (r) { s.value = r.data.value; this.showToast('SAVED: '+label(s.key)); refreshChrome(); }
     },
-    async pauseScheduler()  { await apiFetch('/api/v1/scheduler/pause',   {method:'POST'}); this.showToast('SCHEDULER PAUSED'); },
-    async resumeScheduler() { await apiFetch('/api/v1/scheduler/resume',  {method:'POST'}); this.showToast('SCHEDULER RUNNING'); },
-    async triggerNow()      { await apiFetch('/api/v1/scheduler/trigger', {method:'POST'}); this.showToast('PING TRIGGERED!'); },
-    async testSmtp() {
-      const r = await fetch('/api/v1/settings/test-smtp', {method:'POST', headers:{Authorization:'Bearer '+getToken()}});
-      const d = await r.json();
-      this.showToast(d.success ? 'SMTP OK!' : 'SMTP FAIL: '+d.message);
-    },
+    async pauseScheduler()  { await this.post('/api/v1/scheduler/pause'); this.load(); },
+    async resumeScheduler() { await this.post('/api/v1/scheduler/resume'); this.load(); },
+    async triggerNow()      { await this.post('/api/v1/scheduler/trigger'); },
+    async testSmtp() { await this.post('/api/v1/settings/test-smtp'); },
     async testTelegram() {
-      const r = await fetch('/api/v1/settings/test-telegram?chat_id='+this.testChatId, {method:'POST', headers:{Authorization:'Bearer '+getToken()}});
-      const d = await r.json();
-      this.showToast(d.success ? 'TELEGRAM OK!' : 'TG FAIL: '+d.message);
+      if (!this.testChatId.trim()) { toast('Enter a chat ID', 'error'); return; }
+      await this.post('/api/v1/settings/test-telegram?chat_id='+encodeURIComponent(this.testChatId.trim()));
     },
-    showToast(msg) { this.toast=msg; setTimeout(()=>this.toast='', 3000); },
+    // The connection tests answer 200 with data=false when the test itself failed.
+    async post(url) {
+      const r = await apiFetch(url, {method:'POST'});
+      if (r) { this.showToast(r.message, r.data === false ? 'error' : ''); refreshChrome(); }
+    },
+    showToast(msg, type) { toast(msg, type); },
   };
 }
 </script>

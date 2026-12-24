@@ -13,7 +13,7 @@ from slowapi.errors import RateLimitExceeded
 from sqlalchemy import select
 
 from app.config import settings
-from app.database import create_db_and_tables, async_session_maker
+from app.database import create_db_and_tables, async_session_maker, get_async_session
 
 _log_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "logs")
 os.makedirs(_log_dir, exist_ok=True)
@@ -29,17 +29,15 @@ logger = logging.getLogger(__name__)
 async def lifespan(app: FastAPI):
     await create_db_and_tables()
     await _seed_settings()
+    if settings.SECRET_KEY.startswith("change-this"):
+        logger.warning("SECRET_KEY is still the default value: anyone can forge a login. Set your own in .env.")
     from app.scheduler.tasks import start_scheduler
     from app.models.setting import AppSetting
     async with async_session_maker() as session:
-        r = await session.execute(select(AppSetting).where(AppSetting.key == "scheduler_enabled"))
-        s = r.scalar_one_or_none()
-        enabled = s.value.lower() == "true" if s else True
         r2 = await session.execute(select(AppSetting).where(AppSetting.key == "ping_interval_seconds"))
         s2 = r2.scalar_one_or_none()
         interval = int(s2.value) if s2 else 60
-    if enabled:
-        await start_scheduler(interval)
+    await start_scheduler(interval)
     from app.telegram.bot import start_bot
     await start_bot()
     logger.info("PyPing started")
@@ -63,7 +61,7 @@ async def _seed_settings():
 
 limiter = Limiter(key_func=get_remote_address)
 
-app = FastAPI(title=settings.APP_NAME, version="1.0.0", lifespan=lifespan, docs_url="/api/docs", redoc_url="/api/redoc")
+app = FastAPI(title=settings.APP_NAME, version="2.0.0", lifespan=lifespan, docs_url="/api/docs", redoc_url="/api/redoc")
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
@@ -76,13 +74,28 @@ app.add_middleware(
 )
 
 # API routers
-from app.routers import devices, ping_logs, alerts, settings as settings_router, import_export, dashboard, scheduler, users_admin
-from app.auth.users import fastapi_users, auth_backend, current_active_user
-from fastapi import Depends
+from app.routers import devices, ping_logs, alerts, settings as settings_router, import_export, dashboard, scheduler, users_admin, incidents, reports, discovery
+from app.auth.users import fastapi_users, auth_backend
+from fastapi import Depends, HTTPException
 from app.auth.google_sso import google_oauth_client
 from fastapi_users import schemas as fu_schemas
 
-api = FastAPI(title="PyPing API")
+
+async def registration_allowed(
+    session=Depends(get_async_session),
+    user=Depends(fastapi_users.current_user(active=True, optional=True)),
+):
+    """Open to everyone while allow_registration is on; otherwise only admins and the very first user."""
+    from app.auth.dependencies import _role_str
+    from app.models.user import User
+    from app.services.ping_service import get_setting
+    if user and (user.is_superuser or _role_str(user.role) == "admin"):
+        return
+    if await get_setting(session, "allow_registration", "true") == "true":
+        return
+    if (await session.execute(select(User.id).limit(1))).first() is None:
+        return
+    raise HTTPException(403, "Registration is closed. Ask an admin for an account.")
 
 
 class UserRead(fu_schemas.BaseUser[__import__("uuid").UUID]):
@@ -101,7 +114,8 @@ class UserUpdate(fu_schemas.BaseUserUpdate):
 
 
 app.include_router(fastapi_users.get_auth_router(auth_backend), prefix="/api/v1/auth/jwt", tags=["auth"])
-app.include_router(fastapi_users.get_register_router(UserRead, UserCreate), prefix="/api/v1/auth", tags=["auth"])
+app.include_router(fastapi_users.get_register_router(UserRead, UserCreate), prefix="/api/v1/auth", tags=["auth"],
+                   dependencies=[Depends(registration_allowed)])
 app.include_router(fastapi_users.get_reset_password_router(), prefix="/api/v1/auth", tags=["auth"])
 app.include_router(fastapi_users.get_verify_router(UserRead), prefix="/api/v1/auth", tags=["auth"])
 app.include_router(fastapi_users.get_users_router(UserRead, UserUpdate), prefix="/api/v1/users", tags=["users"])
@@ -121,6 +135,11 @@ app.include_router(import_export.router, prefix="/api/v1")
 app.include_router(dashboard.router, prefix="/api/v1")
 app.include_router(scheduler.router, prefix="/api/v1")
 app.include_router(users_admin.router, prefix="/api/v1")
+app.include_router(incidents.router, prefix="/api/v1")
+app.include_router(reports.router, prefix="/api/v1")
+app.include_router(discovery.router, prefix="/api/v1")
+
+app.mount("/static", StaticFiles(directory=os.path.join(os.path.dirname(__file__), "static")), name="static")
 
 # Web UI
 templates = Jinja2Templates(directory=os.path.join(os.path.dirname(__file__), "templates"))
@@ -129,19 +148,6 @@ templates = Jinja2Templates(directory=os.path.join(os.path.dirname(__file__), "t
 @app.get("/health")
 async def health():
     return {"status": "ok", "app": settings.APP_NAME}
-
-
-@app.get("/api/v1/debug/me")
-async def debug_me(user=Depends(current_active_user)):
-    """Temporary: shows raw role value to debug permission issues."""
-    return {
-        "id": str(user.id),
-        "email": user.email,
-        "role_raw": repr(user.role),
-        "role_type": type(user.role).__name__,
-        "is_superuser": user.is_superuser,
-        "is_active": user.is_active,
-    }
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -172,6 +178,21 @@ async def edit_device_page(request: Request, device_id: int):
 @app.get("/logs", response_class=HTMLResponse)
 async def logs_page(request: Request):
     return templates.TemplateResponse("logs/list.html", {"request": request, "app_name": settings.APP_NAME})
+
+
+@app.get("/incidents", response_class=HTMLResponse)
+async def incidents_page(request: Request):
+    return templates.TemplateResponse("incidents.html", {"request": request, "app_name": settings.APP_NAME})
+
+
+@app.get("/reports", response_class=HTMLResponse)
+async def reports_page(request: Request):
+    return templates.TemplateResponse("reports.html", {"request": request, "app_name": settings.APP_NAME})
+
+
+@app.get("/discover", response_class=HTMLResponse)
+async def discover_page(request: Request):
+    return templates.TemplateResponse("discover.html", {"request": request, "app_name": settings.APP_NAME})
 
 
 @app.get("/alerts", response_class=HTMLResponse)

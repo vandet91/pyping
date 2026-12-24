@@ -1,4 +1,4 @@
-﻿{% extends "base.html" %}
+{% extends "base.html" %}
 {% block title %}Import / Export — {{ app_name }}{% endblock %}
 {% block page_title %}[ IMPORT / EXPORT ]{% endblock %}
 {% block content %}
@@ -7,21 +7,21 @@
   <!-- Import -->
   <div class="nes-container with-title">
     <p class="title" style="font-size:13px;">IMPORT DEVICES</p>
-    <p style="font-size:12px;color:#adafbc;margin-bottom:14px;">FORMATS: CSV · XLSX · JSON · YAML · DOCX</p>
+    <p style="font-size:12px;color:var(--muted);margin-bottom:14px;">FORMATS: CSV · XLSX · JSON · YAML · DOCX</p>
 
     <form @submit.prevent="importFile()" style="display:flex;flex-direction:column;gap:14px;">
       <div style="border:4px dashed #adafbc;padding:16px;text-align:center;">
         <input type="file" @change="file=$event.target.files[0]"
                accept=".csv,.xlsx,.json,.yaml,.yml,.docx"
                style="font-family:'Segoe UI',Arial,sans-serif;font-size:12px;width:100%;cursor:pointer;" />
-        <p style="font-size:24px;color:#adafbc;margin-top:8px;">SELECT FILE TO UPLOAD</p>
+        <p style="font-size:12px;color:var(--muted);margin-top:8px;">SELECT FILE TO UPLOAD</p>
       </div>
 
       <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:13px;">
-        <input type="checkbox" x-model="upsert" class="nes-checkbox" />
-        <span>UPSERT MODE</span>
+        <input type="checkbox" x-model="upsert" />
+        <span>UPDATE EXISTING DEVICES</span>
       </label>
-      <p style="font-size:24px;color:#adafbc;margin-top:-8px;">UPDATE EXISTING BY NAME/IP</p>
+      <p style="font-size:12px;color:var(--muted);margin-top:-8px;">MATCHES BY NAME OR IP. OFF: DUPLICATES ARE SKIPPED.</p>
 
       <button type="submit" :disabled="!file" class="nes-btn is-primary"
               :class="!file ? 'is-disabled' : ''">
@@ -31,15 +31,15 @@
 
     <template x-if="importResult">
       <div style="margin-top:16px;border:4px solid #212529;padding:12px;">
-        <div style="font-size:12px;color:#4a8a00;margin-bottom:6px;"
+        <div style="font-size:12px;color:var(--ok);margin-bottom:6px;"
              x-text="'✓ IMPORTED: '+importResult.imported"></div>
-        <div style="font-size:12px;color:#8a6a00;margin-bottom:6px;" x-show="importResult.skipped"
+        <div style="font-size:12px;color:var(--warn);margin-bottom:6px;" x-show="importResult.skipped"
              x-text="'⚠ SKIPPED: '+importResult.skipped"></div>
         <template x-if="importResult.errors?.length">
           <div>
-            <div style="font-size:12px;color:#e76e55;margin-bottom:4px;">ERRORS:</div>
+            <div style="font-size:12px;color:var(--bad);margin-bottom:4px;">ERRORS:</div>
             <template x-for="e in importResult.errors" :key="e.row">
-              <div style="font-size:24px;color:#e76e55;font-family:'Segoe UI',Arial,sans-serif;"
+              <div style="font-size:12px;color:var(--bad);font-family:'Segoe UI',Arial,sans-serif;"
                    x-text="'ROW '+e.row+': '+e.reason"></div>
             </template>
           </div>
@@ -51,7 +51,7 @@
   <!-- Export -->
   <div class="nes-container with-title">
     <p class="title" style="font-size:13px;">EXPORT DEVICES</p>
-    <p style="font-size:12px;color:#adafbc;margin-bottom:16px;">DOWNLOAD ALL DEVICES WITH STATUS</p>
+    <p style="font-size:12px;color:var(--muted);margin-bottom:16px;">DOWNLOAD ALL DEVICES WITH STATUS</p>
 
     <div class="grid grid-cols-2 gap-3" style="margin-bottom:16px;">
       <button @click="exportFile('csv')" :disabled="exporting"
@@ -77,13 +77,13 @@
     </div>
 
     <div x-show="exporting"
-         style="font-size:12px;color:#209cee;padding:8px;border:2px solid #209cee;margin-bottom:12px;"
+         style="font-size:12px;color:var(--link);padding:8px;border:2px solid #209cee;margin-bottom:12px;"
          class="blink">⏳ PREPARING DOWNLOAD...</div>
 
     <!-- CSV example -->
     <div style="border-top:4px solid #ddd;padding-top:14px;">
-      <p style="font-size:12px;margin-bottom:8px;color:#666;">EXAMPLE CSV FORMAT:</p>
-      <pre style="font-family:'Segoe UI',Arial,sans-serif;font-size:24px;background:#212529;color:#92cc41;padding:10px;overflow-x:auto;border:3px solid #000;line-height:2;">name,ip,device_type,location
+      <p style="font-size:12px;margin-bottom:8px;color:var(--muted);">EXAMPLE CSV FORMAT:</p>
+      <pre style="font-family:'Segoe UI',Arial,sans-serif;font-size:12px;background:#212529;color:#92cc41;padding:10px;overflow-x:auto;border:3px solid #000;line-height:2;">name,ip,device_type,location
 Router-01,192.168.1.1,router,Server Room
 Switch-01,192.168.1.2,switch,Floor 1</pre>
     </div>
@@ -105,25 +105,16 @@ function importExport() {
         headers: token ? { Authorization: 'Bearer '+token } : {},
         body: formData,
       });
-      if (res.status === 401 || res.status === 403) { alert('PERMISSION DENIED — ADMIN REQUIRED'); return; }
+      if (res.status === 401 || res.status === 403) { toast('Admin role required', 'error'); return; }
       const data = await res.json();
+      if (!res.ok) { toast(errorText(data), 'error'); return; }
       this.importResult = data.data;
     },
 
     async exportFile(format) {
       this.exporting = true;
-      const token = getToken();
       try {
-        const res = await fetch('/api/v1/export?format='+format, {
-          headers: token ? { Authorization: 'Bearer '+token } : {},
-        });
-        if (!res.ok) { alert('EXPORT FAILED: '+res.status); return; }
-        const blob = await res.blob();
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url; a.download = 'devices.'+format;
-        document.body.appendChild(a); a.click(); a.remove();
-        URL.revokeObjectURL(url);
+        await downloadFile('/api/v1/export?format='+format, 'devices.'+format);
       } finally {
         this.exporting = false;
       }

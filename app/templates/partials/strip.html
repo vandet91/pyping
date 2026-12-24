@@ -1,0 +1,13 @@
+<div class="strip" role="img" aria-label="Share of checks answered over the last 24 hours">
+  <template x-for="b in history" :key="b.ts"><i :class="stripClass(b)" :title="stripTitle(b)"></i></template>
+</div>
+<div class="strip-key">
+  <span x-text="history.length ? formatDateShort(history[0].ts) : ''"></span>
+  <span>
+    <i class="swatch" style="background:var(--ok-fill)"></i>All answered&ensp;
+    <i class="swatch" style="background:linear-gradient(to top,var(--bad-fill) 50%,var(--ok-fill) 50%)"></i>Some missed&ensp;
+    <i class="swatch" style="background:var(--bad-fill)"></i>None answered&ensp;
+    <i class="swatch" style="background:var(--none-fill)"></i>No checks
+  </span>
+  <span>Now</span>
+</div>

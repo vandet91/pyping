@@ -1,111 +1,118 @@
-﻿{% extends "base.html" %}
+{% extends "base.html" %}
 {% block title %}Dashboard — {{ app_name }}{% endblock %}
 {% block page_title %}[ DASHBOARD ]{% endblock %}
 {% block content %}
-<div x-data="dashboard()" x-init="load()">
+<div x-data="dashboard()" x-init="init()">
 
-  <!-- Stat boxes -->
-  <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-    <div class="stat-box blue">
-      <template x-if="loading"><div class="skeleton h-8 w-16 mb-2"></div></template>
-      <span x-show="!loading" class="stat-value" style="color:#209cee;" x-text="stats.total_devices ?? '—'"></span>
-      <span class="stat-label">TOTAL DEVICES</span>
+  <div class="banner" :class="health.cls" role="status">
+    <div>
+      <strong x-text="health.title"></strong>
+      <div class="sub" x-text="health.sub"></div>
     </div>
+    <div class="spacer"></div>
+    <button @click="triggerPing()" :disabled="pinging" class="nes-btn is-primary btn-sm admin-only"
+            x-text="pinging ? 'PINGING...' : '► PING NOW'"></button>
+    <a href="/devices/new" class="nes-btn is-success btn-sm admin-only">+ ADD DEVICE</a>
+  </div>
+
+  <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
     <div class="stat-box green">
-      <template x-if="loading"><div class="skeleton h-8 w-12 mb-2"></div></template>
-      <span x-show="!loading" class="stat-value" style="color:#92cc41;" x-text="stats.online ?? '—'"></span>
-      <span class="stat-label">■ ONLINE</span>
+      <span class="stat-value num" x-text="loading ? '…' : stats.online + ' / ' + (stats.total_devices - stats.inactive)"></span>
+      <span class="stat-label">DEVICES ONLINE</span>
     </div>
     <div class="stat-box red">
-      <template x-if="loading"><div class="skeleton h-8 w-12 mb-2"></div></template>
-      <span x-show="!loading" class="stat-value" style="color:#e76e55;" x-text="stats.offline ?? '—'"></span>
-      <span class="stat-label">■ OFFLINE</span>
+      <span class="stat-value num" :class="stats.offline ? 'bad' : ''" x-text="loading ? '…' : stats.offline"></span>
+      <span class="stat-label">DOWN NOW</span>
+    </div>
+    <div class="stat-box blue">
+      <span class="stat-value num" x-text="loading ? '…' : formatPct(stats.uptime_24h)"></span>
+      <span class="stat-label">UPTIME, LAST 24H</span>
     </div>
     <div class="stat-box amber">
-      <template x-if="loading"><div class="skeleton h-8 w-20 mb-2"></div></template>
-      <span x-show="!loading" class="stat-value" style="color:#f7d51d;text-shadow:1px 1px 0 #888;"
-            x-text="stats.avg_response_ms ? stats.avg_response_ms + 'ms' : '—'"></span>
-      <span class="stat-label">AVG RESPONSE</span>
+      <span class="stat-value num" x-text="loading ? '…' : formatMs(stats.avg_response_ms)"></span>
+      <span class="stat-label">AVG RESPONSE NOW</span>
     </div>
   </div>
 
-  <!-- Chart -->
-  <div class="nes-container" style="margin-bottom:20px;">
-    <p class="title" style="font-size:26px;margin-bottom:12px;">PING HISTORY — LAST 24H</p>
-    <canvas id="pingChart" height="80"></canvas>
+  <div class="panel">
+    <h2>DEVICE WALL <span class="small muted" x-text="updated ? 'Updated ' + updated : ''"></span></h2>
+    <template x-if="!loading && !stats.devices.length">
+      <div class="retro-empty">
+        <span class="retro-empty-icon">▤</span>
+        <div class="retro-empty-text">No devices yet. <a class="link admin-only" href="/discover">Scan your network</a> to find them.</div>
+      </div>
+    </template>
+    <template x-for="g in groups" :key="g.name">
+      <div class="wall-group">
+        <div class="wall-title" x-text="g.name + ' — ' + g.online + ' of ' + g.devices.length + ' online'"></div>
+        <div class="wall">
+          <template x-for="d in g.devices" :key="d.id">
+            <a class="tile" :class="d.status" :href="'/devices/' + d.id" :title="d.name + ' ' + d.ip">
+              <b x-text="d.name"></b>
+              <span x-text="(d.status === 'online' ? formatMs(d.response_ms) : d.status === 'offline' ? 'DOWN' : 'NOT CHECKED') + (d.silenced ? ' · muted' : '')"></span>
+            </a>
+          </template>
+        </div>
+      </div>
+    </template>
   </div>
 
-  <!-- Quick actions -->
-  <div style="display:flex;gap:12px;margin-bottom:16px;flex-wrap:wrap;">
-    <button @click="triggerPing()" class="nes-btn is-primary">► RUN PING NOW</button>
-    <a href="/devices/new" class="nes-btn is-success">+ ADD DEVICE</a>
+  <div class="panel">
+    <h2>LAST 24 HOURS</h2>
+    <div class="small muted" style="margin-bottom:6px;">Average response time</div>
+    <div class="chart-box"><canvas id="pingChart" role="img" aria-label="Average response time over the last 24 hours"></canvas></div>
+    <div class="small muted" style="margin:16px 0 6px;">Checks answered, per 30 minutes</div>
+    {% include "partials/strip.html" %}
   </div>
-
-  <div x-show="message"
-       style="font-size:13px;padding:10px;border:2px solid #209cee;background:#e8f4ff;color:#0060a0;margin-top:8px;"
-       x-text="message"></div>
 </div>
 
 <script>
+let pingChart = null;  // kept outside Alpine: Chart.js breaks when its object is made reactive
 function dashboard() {
   return {
-    stats: {}, message: '', chart: null, loading: true,
-    async load() {
-      this.loading = true;
-      const data = await apiFetch('/api/v1/dashboard/stats');
-      if (!data) { this.loading = false; return; }
-      this.stats = data.data;
-      this.loading = false;
-      this.$nextTick(() => this.drawChart(data.data.ping_history_24h || []));
+    stats: { devices: [] }, history: [], loading: true, pinging: false, updated: '',
+    init() {
+      this.load();
+      setInterval(() => { if (!document.hidden) this.load(true); }, 15000);
+      this.$watch('darkMode', () => this.$nextTick(() => this.draw()));
     },
-    drawChart(history) {
-      const labels = history.map(h => formatDateShort(h.ts));
-      const values = history.map(h => h.ms ?? 0);
-      const ctx = document.getElementById('pingChart').getContext('2d');
-      if (this.chart) this.chart.destroy();
-      const isDark = document.body.classList.contains('dark-mode');
-      this.chart = new Chart(ctx, {
-        type: 'line',
-        data: {
-          labels,
-          datasets: [{
-            label: 'Response ms',
-            data: values,
-            borderColor: '#92cc41',
-            borderWidth: 2,
-            tension: 0,
-            pointRadius: 3,
-            pointBackgroundColor: '#209cee',
-            fill: true,
-            backgroundColor: 'rgba(146,204,65,0.1)',
-            stepped: true
-          }]
-        },
-        options: {
-          responsive: true,
-          plugins: {
-            legend: { display: false }
-          },
-          scales: {
-            y: {
-              beginAtZero: true,
-              grid: { color: isDark ? '#333' : '#ddd' },
-              ticks: { color: isDark ? '#adafbc' : '#666', font: { family: "'Press Start 2P'", size: 6 } }
-            },
-            x: {
-              grid: { color: isDark ? '#333' : '#ddd' },
-              ticks: { color: isDark ? '#adafbc' : '#666', font: { family: "'Press Start 2P'", size: 6 }, maxTicksLimit: 8 }
-            }
-          }
-        }
-      });
+    get health() {
+      if (this.loading) return { cls: 'idle', title: 'CHECKING...', sub: '' };
+      const s = this.stats;
+      if (!s.devices.length) return { cls: 'idle', title: 'NO DEVICES YET', sub: 'Add a device or scan your network to start monitoring.' };
+      if (s.offline) {
+        const names = s.devices.filter(d => d.status === 'offline').map(d => d.name);
+        return { cls: 'down', title: s.offline + (s.offline === 1 ? ' DEVICE DOWN' : ' DEVICES DOWN'),
+                 sub: names.slice(0, 4).join(', ') + (names.length > 4 ? ' and ' + (names.length - 4) + ' more' : '') };
+      }
+      if (s.unknown) return { cls: 'idle', title: s.unknown + ' NOT CHECKED YET', sub: 'They are checked on the next ping.' };
+      return { cls: '', title: 'ALL SYSTEMS UP', sub: s.online + (s.online === 1 ? ' device' : ' devices') + ' answering' };
+    },
+    get groups() {
+      const by = new Map();
+      for (const d of this.stats.devices) {
+        const name = d.location || 'No location';
+        if (!by.has(name)) by.set(name, []);
+        by.get(name).push(d);
+      }
+      return [...by].map(([name, devices]) => ({ name, devices, online: devices.filter(d => d.status === 'online').length }));
+    },
+    async load(quiet = false) {
+      const r = await apiFetch('/api/v1/dashboard/stats', { quiet });
+      if (!r) return;
+      this.stats = r.data; this.history = r.data.history_24h;
+      this.loading = false; this.updated = new Date().toLocaleTimeString();
+      this.$nextTick(() => this.draw());
+    },
+    draw() {
+      pingChart = drawResponseChart(document.getElementById('pingChart'), JSON.parse(JSON.stringify(this.history)), pingChart);
     },
     async triggerPing() {
+      this.pinging = true;
       const r = await apiFetch('/api/v1/scheduler/trigger', { method: 'POST' });
-      this.message = r?.message || 'TRIGGERED!';
-      await this.load();
-      setTimeout(() => this.message = '', 3000);
-    }
+      this.pinging = false;
+      if (r) { toast(r.message); await this.load(true); refreshChrome(); }
+    },
   };
 }
 </script>

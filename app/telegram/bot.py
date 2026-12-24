@@ -1,4 +1,5 @@
 import logging
+from html import escape
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import Application, CommandHandler, CallbackQueryHandler, ContextTypes
 from app.config import settings
@@ -13,7 +14,10 @@ def _auth_guard(handler):
         user_id = update.effective_user.id if update.effective_user else None
         allowed = settings.allowed_telegram_ids
         if allowed and user_id not in allowed:
-            await update.message.reply_text("⛔ Unauthorized.")
+            if update.callback_query:
+                await update.callback_query.answer("⛔ Unauthorized.", show_alert=True)
+            elif update.effective_message:
+                await update.effective_message.reply_text("⛔ Unauthorized.")
             return
         await handler(update, context)
     return wrapper
@@ -31,6 +35,7 @@ async def handle_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
         "/status — Network overview\n"
         "/devices [online|offline|all] — List devices\n"
         "/scan &lt;ip_or_name&gt; [ports] — Port scan\n"
+        "/incidents — Devices that are down now\n"
         "/alerts — Active alert rules\n"
         "/mute &lt;device&gt; &lt;minutes&gt; — Mute alerts\n\n"
         "<b>Scheduler</b>\n"
@@ -42,21 +47,21 @@ async def handle_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
 
 
 async def handle_pause(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    from app.scheduler.tasks import pause_scheduler
-    pause_scheduler()
+    from app.scheduler.tasks import set_enabled
+    await set_enabled(False)
     await update.message.reply_text("⏸ Scheduler paused.")
 
 
 async def handle_resume(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    from app.scheduler.tasks import resume_scheduler
-    resume_scheduler()
+    from app.scheduler.tasks import set_enabled
+    await set_enabled(True)
     await update.message.reply_text("▶️ Scheduler resumed.")
 
 
 async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     from app.database import async_session_maker
     from app.models.device import Device
-    from app.telegram.handlers.ping import _ping_devices, _offline_text, _chunked
+    from app.telegram.handlers.ping import _ping_devices, _offline_text, _chunked, ping_text
     from sqlalchemy import select
 
     query = update.callback_query
@@ -67,19 +72,11 @@ async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
     if data.startswith("ping:"):
         device_id = int(data.split(":")[1])
         async with async_session_maker() as session:
-            from app.services.ping_service import ping_one
             device = await session.get(Device, device_id)
             if not device:
                 await query.edit_message_text("Device not found.")
                 return
-            status, ms, error = await ping_one(device)
-            s = status.value if hasattr(status, "value") else str(status)
-            icon = "🟢" if s == "online" else "🔴"
-            text = f"{icon} <b>{device.name}</b> ({device.ip})\nStatus: {s}"
-            if ms is not None:
-                text += f"\nResponse: {ms:.1f}ms"
-            if error:
-                text += f"\nError: {error}"
+            text = await ping_text(session, device)
         keyboard = InlineKeyboardMarkup([[
             InlineKeyboardButton("🔄 Ping Again", callback_data=f"ping:{device_id}")
         ]])
@@ -120,7 +117,7 @@ async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
     # ── ping by location ─────────────────────────────────────────────────────
     elif data.startswith("pingloc:"):
         location = data.split(":", 1)[1]
-        await query.edit_message_text(f"⏳ Pinging devices at <b>{location}</b>…", parse_mode="HTML")
+        await query.edit_message_text(f"⏳ Pinging devices at <b>{escape(location)}</b>…", parse_mode="HTML")
 
         async with async_session_maker() as session:
             result = await session.execute(
@@ -140,7 +137,7 @@ async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
 
         online, offline = await _ping_devices(devices)
         summary = (
-            f"📍 <b>{location}</b> — Done\n"
+            f"📍 <b>{escape(location)}</b> — Done\n"
             f"🟢 Online: {len(online)}  🔴 Failed: {len(offline)}  📊 Total: {len(devices)}"
         )
         await query.message.reply_html(summary)
@@ -162,7 +159,10 @@ async def start_bot() -> None:
     from app.telegram.handlers.ping import handle_ping, handle_pingall, handle_pingtype, handle_pingloc
     from app.telegram.handlers.devices import handle_status, handle_devices
     from app.telegram.handlers.scan import handle_scan
-    from app.telegram.handlers.alerts import handle_alerts, handle_mute
+    from app.telegram.handlers.alerts import handle_alerts, handle_incidents, handle_mute
+
+    if not settings.allowed_telegram_ids:
+        logger.warning("TELEGRAM_ALLOWED_USER_IDS is empty: anyone who finds the bot can use it.")
 
     _app = Application.builder().token(settings.TELEGRAM_BOT_TOKEN).build()
 
@@ -177,13 +177,14 @@ async def start_bot() -> None:
         "devices":  handle_devices,
         "scan":     handle_scan,
         "alerts":   handle_alerts,
+        "incidents": handle_incidents,
         "mute":     handle_mute,
         "pause":    handle_pause,
         "resume":   handle_resume,
     }
     for cmd, handler in commands.items():
         _app.add_handler(CommandHandler(cmd, _auth_guard(handler)))
-    _app.add_handler(CallbackQueryHandler(handle_callback))
+    _app.add_handler(CallbackQueryHandler(_auth_guard(handle_callback)))
 
     await _app.initialize()
     await _app.start()
